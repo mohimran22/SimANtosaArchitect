@@ -115,6 +115,7 @@ Route::get('/dashboard-finance', [DashboardFinanceController::class, 'index'])
 Route::post('/dashboard-finance/target', [FinanceTargetController::class, 'store'])
     ->middleware(['auth'])
     ->name('dashboard-finance.target.store');
+    
 Route::middleware(['auth', 'role:Super-Admin'])->group(function () {
     Route::resource('/menus', MenuController::class);
 });
