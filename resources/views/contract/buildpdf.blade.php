@@ -87,7 +87,13 @@
     .pasal-block {
         page-break-inside: avoid;
     }
+    .rekening-block {
+        page-break-inside: avoid;
+    }
 
+    table.no-border tr {
+        page-break-inside: avoid;
+    }
     .section-title {
         font-weight: bold;
         margin-top: 25px;
@@ -421,24 +427,26 @@ kedua belah pihak dan <strong>Pihak Pertama</strong> menyatakan bisa menerima de
 Pekerjaan {{ strtoupper($offer->project->project_name) }} tersebut.
 </p>
 
-<p>
-<strong>Pembayaran dilakukan melalui transfer ke rekening: </strong>
-</p>
+<div class="rekening-block">
+    <p style="margin-bottom:4px;">
+        <strong>Pembayaran dilakukan melalui transfer ke rekening: </strong>
+    </p>
 
-<table class="no-border" style="margin-left:1cm;">
-    <tr>
-        <td width="120">Penerima</td>
-        <td>: <strong>DWIANTOSA AHMAD FATHONY</strong></td>
-    </tr>
-    <tr>
-        <td>Bank</td>
-        <td>: BANK BCA</td>
-    </tr>
-    <tr>
-        <td>No. Rekening</td>
-        <td>: 0241575429</td>
-    </tr>
-</table>
+    <table class="no-border" style="margin-left:1cm;">
+        <tr>
+            <td width="120">Penerima</td>
+            <td>: <strong>DWIANTOSA AHMAD FATHONY</strong></td>
+        </tr>
+        <tr>
+            <td>Bank</td>
+            <td>: BANK BCA</td>
+        </tr>
+        <tr>
+            <td>No. Rekening</td>
+            <td>: 0241575429</td>
+        </tr>
+    </table>
+</div>
 </div>
 <div class="pasal-block">
 <p class="section-title text-center">
