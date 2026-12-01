@@ -294,15 +294,16 @@ document.addEventListener('DOMContentLoaded', function () {
 document.addEventListener('submit', function (e) {
 
     const form = e.target;
-    if (!form.closest('form')) return;
-
     const tbody = document.getElementById('consultation-items-body');
     if (!tbody) return;
+
+    // hanya validasi untuk form yang berisi tabel uraian konsultasi
+    if (!form.contains(tbody)) return;
 
     let valid = true;
     let messageShown = false;
 
-    tbody.querySelectorAll('tr[data-fixed="1"]').forEach((row, index) => {
+    tbody.querySelectorAll('tr[data-fixed="1"]').forEach((row) => {
         const radios = row.querySelectorAll('input[type="radio"]');
         const checked = Array.from(radios).some(r => r.checked);
 
@@ -320,6 +321,4 @@ document.addEventListener('submit', function (e) {
     }
 });
 </script>
-
-
 @endpush

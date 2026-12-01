@@ -142,7 +142,8 @@ public function update(Request $r)
     ]);
 }
 
-public function exportPdf(Request $request, Project $project) {
+public function exportPdf(Request $request, Project $project) 
+{
     abort_if($this->isContractor(), 403);
     $week = $request->week;
     $date = $request->date;
@@ -584,6 +585,12 @@ public function exportPdf(Request $request, Project $project) {
             'deviasi' => $deviasi,
         ]
     )->render();
+    $sampulHtml = view('build.pdf.sampul', [
+    'project' => $project,
+        'periode' => $filteredWeeks->first()['start'].' - '.$filteredWeeks->last()['end'],
+        'summary' => $project->cover_image ?? '',
+        'weekNo'  => $weekNo,
+    ])->render();
     $kurvaHtml = view(
         'build.pdf.schedule',
         [
@@ -678,12 +685,19 @@ public function exportPdf(Request $request, Project $project) {
 
     $mpdf->curlAllowUnsafeSslRequests = true;
 
+    // ===== HALAMAN SAMPUL (tanpa header, margin tipis) =====
+    $mpdf->SetHTMLHeader('');
+    $mpdf->AddPage('P', '', '', '', '', 10, 10, 10, 10, 0, 0);
+    $mpdf->WriteHTML($sampulHtml);
+
+    // ===== HALAMAN LAPORAN MINGGUAN (cover lama) =====
     $mpdf->SetHTMLHeader('
     <div>
         <img src="'.$headerCover.'" width="100%">
     </div>
     ');
-
+    // margin top dikembalikan ke 50 karena halaman sampul memakai margin 10
+    $mpdf->AddPage('P', '', '', '', '', 10, 10, 50, 20, 10, 10);
     $mpdf->WriteHTML($coverHtml);
 
     $mpdf->AddPage('L');

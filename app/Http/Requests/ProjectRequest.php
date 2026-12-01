@@ -29,6 +29,7 @@ class ProjectRequest extends FormRequest
             'end_date'          => 'nullable|date|after_or_equal:start_date',
             'project_status'    => 'nullable|integer',
             'description'    => 'nullable|string',
+            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
         ];
     }
 }

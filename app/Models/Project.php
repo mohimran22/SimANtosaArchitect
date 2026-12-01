@@ -35,7 +35,8 @@ class Project extends Model
         'project_status',
         'bobot_locked',
         'description',
-        'masa_pemeliharaan'
+        'masa_pemeliharaan',
+        'cover_image'
     ];
 
     public const TYPE_DESIGN = 1;

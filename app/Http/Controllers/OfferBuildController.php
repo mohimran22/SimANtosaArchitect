@@ -29,7 +29,6 @@ public function store(OfferBuildRequest $request)
         }
     ])->findOrFail($data['rab_process_id']);
 
-
     DB::beginTransaction();
 
     try {
@@ -172,14 +171,12 @@ public function store(OfferBuildRequest $request)
                 $role = 'customer';
             }
 
-
             if (
                 !$role ||
                 !isset($cfg['message'][$role])
             ) {
                 continue;
             }
-
 
             ProjectNotifier::notifyUsers(
                 [$user],
@@ -212,7 +209,6 @@ public function store(OfferBuildRequest $request)
             );
         }
 
-
         return redirect()
             ->route(
                 'projects.create',
@@ -225,7 +221,6 @@ public function store(OfferBuildRequest $request)
                 'success',
                 'Penawaran berhasil disimpan!'
             );
-
 
     } catch (\Exception $e) {
 
@@ -242,7 +237,6 @@ public function store(OfferBuildRequest $request)
 
 protected function generateOfferNumber(string $type): string
 {
-
         $now = now();
         $yearFull  = $now->format('Y'); // 2026
         $yearShort = $now->format('y'); // 26

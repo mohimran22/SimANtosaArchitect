@@ -1,4 +1,5 @@
 @if($rab->specifications->isNotEmpty())
+@include('projects.partials.image-viewer')
     @php
         // daftar URL gambar untuk image viewer
         $specImages = $rab->specifications

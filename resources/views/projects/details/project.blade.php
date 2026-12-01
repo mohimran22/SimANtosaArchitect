@@ -74,6 +74,7 @@
                 <input type="text" class="form-control" value="{{ $contractorNames }}" readonly>
             </div>
             @endif
+
             <div class="col-12 mt-3">
                 <label class="fw-semibold">Alamat Lokasi</label>
                 <textarea id="project_location" class="form-control" rows="3" readonly>{{ $project->project_location }}</textarea>
@@ -102,6 +103,17 @@
             <div class="col-12 mt-3">
                 <label class="fw-semibold">Ringkasan Kegiatan</label>
                 <textarea id="description" class="form-control" rows="3" readonly>{{ $project->description }}</textarea>
+            </div>
+            @endif
+            @if((int) $project->project_type === 3 && $project->cover_image)
+            <div class="col-md-4">
+                <label class="fw-semibold d-block">Gambar Sampul Laporan</label>
+                <a href="{{ asset('storage/'.$project->cover_image) }}" target="_blank">
+                    <img src="{{ asset('storage/'.$project->cover_image) }}"
+                        alt="Sampul laporan"
+                        class="img-thumbnail"
+                        style="max-height:160px;">
+                </a>
             </div>
             @endif
         </div>

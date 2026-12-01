@@ -37,6 +37,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Yajra\DataTables\Facades\DataTables;
 use DB;
+use Illuminate\Support\Facades\Storage;
 
 class ProjectController extends Controller
 {
@@ -509,18 +510,26 @@ private function resolveBuildData($project): array
 
     public function store(ProjectRequest $request)
 {
-        abort_if($this->isContractor(), 403);
+    abort_if($this->isContractor(), 403);
     abort_if(auth()->user()->cannot('lihat daftar proyek'), 403);
 
-    // penugasan kontraktor: wajib untuk proyek Build
+        // penugasan kontraktor: wajib untuk proyek Build
     $contractorIds = $request->validate([
-        'contractor_ids'   => ['required_if:project_type,3', 'array'],
+        'contractor_ids'   => ['nullable', 'array'],
         'contractor_ids.*' => ['exists:contractors,id'],
     ])['contractor_ids'] ?? [];
+    $data = $request->validated();
 
-    $project = DB::transaction(function () use ($request, $contractorIds) {
+    // gambar sampul hanya untuk proyek Build
+    if ($request->hasFile('cover_image') && (int) $request->project_type === Project::TYPE_BUILD) {
+        $data['cover_image'] = $request->file('cover_image')->store('project-covers', 'public');
+    } else {
+        unset($data['cover_image']);
+    }
 
-        $project = Project::create($request->validated());
+    $project = DB::transaction(function () use ($data, $contractorIds) {
+
+        $project = Project::create($data);
 
         if ((int) $project->project_type === Project::TYPE_BUILD) {
             $project->contractors()->sync($contractorIds);
@@ -675,21 +684,50 @@ private function stepKeyMap()
 
 public function update(Request $request, Project $project)
 {
-        abort_if($this->isContractor(), 403);
+    abort_if($this->isContractor(), 403);
     abort_if(auth()->user()->cannot('lihat daftar proyek'), 403);
-    
+
     $isBuild = (int) $project->project_type === Project::TYPE_BUILD;
 
     // penugasan kontraktor hanya diubah kalau form edit mengirim penanda sync_contractors
     $syncContractors = $isBuild && $request->boolean('sync_contractors');
     $contractorIds = $syncContractors
         ? ($request->validate([
-            'contractor_ids'   => ['required', 'array', 'min:1'],
+            'contractor_ids'   => ['nullable', 'array'],
             'contractor_ids.*' => ['exists:contractors,id'],
-        ])['contractor_ids'])
+        ])['contractor_ids'] ?? [])
         : [];
 
-    $project->update($request->except(['contractor_ids', 'sync_contractors']));
+    // validasi gambar sampul (hanya relevan untuk proyek Build)
+    $request->validate([
+        'cover_image'  => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+        'remove_cover' => ['nullable', 'boolean'],
+    ]);
+
+    $data = $request->except([
+        'contractor_ids',
+        'sync_contractors',
+        'cover_image',
+        'remove_cover',
+    ]);
+
+    if ($isBuild) {
+        if ($request->hasFile('cover_image')) {
+            // upload baru: hapus yang lama, simpan yang baru
+            if ($project->cover_image) {
+                Storage::disk('public')->delete($project->cover_image);
+            }
+            $data['cover_image'] = $request->file('cover_image')
+                ->store('project-covers', 'public');
+
+        } elseif ($request->boolean('remove_cover') && $project->cover_image) {
+            // hanya hapus
+            Storage::disk('public')->delete($project->cover_image);
+            $data['cover_image'] = null;
+        }
+    }
+
+    $project->update($data);
 
     if ($syncContractors) {
         $project->contractors()->sync($contractorIds);

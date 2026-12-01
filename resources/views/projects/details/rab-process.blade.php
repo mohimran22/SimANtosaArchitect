@@ -39,7 +39,7 @@ function numberToLetters($num) {
             </div>
         </div>
 
-        <h5 class="fw-bold gap-2 mt-5">Rincian Pekerjaan</h5>
+        <h5 class="fw-bold mt-5 mb-3">Rincian Pekerjaan</h5>
         <div class="table-responsive">
             <table class="table table-bordered align-middle">
                 <thead>
@@ -239,6 +239,7 @@ function numberToLetters($num) {
             </table>
         </div>
         @include('projects.partials.spektek-detail')
+        @include('projects.partials.image-viewer')
         @if($rab->notes)
             <div class="mt-4">
                 <h5 class="fw-bold">Keterangan</h5>
@@ -290,31 +291,10 @@ function numberToLetters($num) {
             </div>
         </div>
     </div>
-    <div id="imageViewer" class="image-viewer d-none">
-
-        <div class="viewer-toolbar">
-            <button onclick="zoomOut()">-</button>
-            <button onclick="zoomIn()">+</button>
-            <button onclick="closeViewer()">✕</button>
-        </div>
-
-        <button class="viewer-prev" onclick="prevImage()">‹</button>
-
-        <div class="viewer-stage">
-            <img id="viewerImage">
-        </div>
-
-        <button class="viewer-next" onclick="nextImage()">›</button>
-
-    </div>
 @endif
 @endcan
 @push('js')
 <script>
-
-let viewerImages = []
-let currentIndex = 0
-let scale = 1
 
 function bukagaleri(url, uraianName){
 
@@ -394,82 +374,6 @@ document.addEventListener("click",function(e){
         openViewer(viewerImages,index)
 
     }
-
-})
-
-function openViewer(images,index=0){
-
-    viewerImages = images
-    currentIndex = parseInt(index)
-    scale = 1
-
-    document.getElementById("viewerImage").src = images[currentIndex]
-
-    document
-    .getElementById("imageViewer")
-    .classList.remove("d-none")
-
-}
-
-function closeViewer(){
-
-    document
-    .getElementById("imageViewer")
-    .classList.add("d-none")
-
-}
-
-function nextImage(){
-
-    currentIndex++
-
-    if(currentIndex >= viewerImages.length){
-        currentIndex = 0
-    }
-
-    document.getElementById("viewerImage").src = viewerImages[currentIndex]
-
-}
-
-function prevImage(){
-
-    currentIndex--
-
-    if(currentIndex < 0){
-        currentIndex = viewerImages.length - 1
-    }
-
-    document.getElementById("viewerImage").src = viewerImages[currentIndex]
-
-}
-
-function zoomIn(){
-    scale += 0.2
-    updateZoom()
-}
-
-function zoomOut(){
-    scale -= 0.2
-    if(scale < 1) scale = 1
-    updateZoom()
-}
-
-function updateZoom(){
-
-    document
-    .getElementById("viewerImage")
-    .style.transform = `scale(${scale})`
-
-}
-
-document.addEventListener("keydown",function(e){
-
-    if(document.getElementById("imageViewer").classList.contains("d-none"))
-        return
-
-    if(e.key === "ArrowRight") nextImage()
-    if(e.key === "ArrowLeft") prevImage()
-    if(e.key === "Escape") closeViewer()
 
 })
 

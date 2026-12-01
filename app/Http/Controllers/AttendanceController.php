@@ -595,24 +595,26 @@ public function restore($id)
             ->back()
             ->with('success', 'Data izin berhasil dikirim dan disimpan.');
     }
-    public function exportPdf(Request $request, AttendanceSummaryService $summaryService)
-    {
-        $month = $request->input('month', now()->month);
-        $year  = $request->input('year', now()->year);
+public function exportPdf(Request $request, AttendanceSummaryService $summaryService)
+{
+    $month = (int) $request->input('month', now()->month);
+    $year  = (int) $request->input('year', now()->year);
 
-        $summaries = $summaryService->summaries((int) $month, (int) $year);
+    $summaries = $summaryService->summaries($month, $year);
 
-        $employees = Employee::with('user.roles')->get();
+    $employees = Employee::with('user.roles')->get();
 
-        $pdf = Pdf::loadView('attendances.export-pdf', [
-            'employees' => $employees,
-            'summaries' => $summaries,
-            'month'     => $month,
-            'year'      => $year,
-        ])->setPaper('f4', 'landscape');
+    $pdf = Pdf::loadView('attendances.export-pdf', [
+        'employees' => $employees,
+        'summaries' => $summaries,
+        'month'     => $month,
+        'year'      => $year,
+    ])->setPaper('f4', 'landscape');
 
-        return $pdf->stream("Rekap Absensi {$month}-{$year}.pdf");
-    }
+    $namaBulan = Carbon::create()->month($month)->locale('id')->translatedFormat('F');
+
+    return $pdf->stream("Rekap Absensi Karyawan Bulan {$namaBulan} Tahun {$year}.pdf");
+}
 
 public function historyPdf(Request $request, Employee $employee)
 {
@@ -719,11 +721,14 @@ public function exportExcel(Request $request, AttendanceSummaryService $summaryS
 
     $writer = new Xlsx($spreadsheet);
 
+    $namaBulan = Carbon::create()->month($month)->locale('id')->translatedFormat('F');
+    $filename  = "Rekap Absensi Karyawan Bulan {$namaBulan} Tahun {$year}.xlsx";
+
     return new StreamedResponse(function () use ($writer) {
         $writer->save('php://output');
     }, 200, [
         'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition' => 'attachment;filename="Rekap Absensi.xlsx"',
+        'Content-Disposition' => 'attachment; filename="' . $filename . '"',
         'Cache-Control' => 'max-age=0',
     ]);
 }

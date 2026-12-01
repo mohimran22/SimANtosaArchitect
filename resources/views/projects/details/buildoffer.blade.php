@@ -554,6 +554,9 @@ function numberToLetters($num) {
 
         </table>
         </div>
+        @if($rab)
+            @include('projects.partials.spektek-detail')
+        @endif
         @if($offer->notes)
         <div class="mt-4">
             <h5 class="fw-bold">Keterangan</h5>

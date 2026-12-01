@@ -3,7 +3,8 @@
     <h3 class="mb-4 fw-bold">Edit Data Proyek</h3>
         <form id="project-edit-form"
             action="{{ route('projects.update', $project->id) }}"
-            method="POST">
+            method="POST"
+            enctype="multipart/form-data">
 
             @csrf
             @method('PUT')
@@ -57,11 +58,11 @@
 
                 @if((int) $project->project_type === 3)
                 <div class="col-md-4">
-                    <label class="form-label required">Kontraktor</label>
-                    <input type="hidden" name="sync_contractors" value="1">
-                    <select name="contractor_ids[]" multiple required
-                            class="form-select select2 @error('contractor_ids') is-invalid @enderror"
-                            data-placeholder="-- Pilih Kontraktor --">
+                        <label class="form-label">Kontraktor (Opsional)</label>
+                        <input type="hidden" name="sync_contractors" value="1">
+                        <select name="contractor_ids[]" multiple
+                                class="form-select select2 @error('contractor_ids') is-invalid @enderror"
+                                data-placeholder="-- Pilih Kontraktor --">
                         @php $assignedContractors = old('contractor_ids', $project->contractors->pluck('id')->all()); @endphp
                         @foreach(($contractors ?? []) as $contractor)
                             <option value="{{ $contractor->id }}"
@@ -73,6 +74,27 @@
                     @error('contractor_ids')
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Gambar Sampul Laporan</label>
+                    <input type="file" name="cover_image" id="cover_image"
+                        accept="image/png,image/jpeg"
+                        class="form-control @error('cover_image') is-invalid @enderror">
+                    <small class="text-muted">JPG/PNG, maks 5 MB. Rasio A4 portrait (210 x 297).</small>
+                    @error('cover_image')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+
+                    @if($project->cover_image)
+                        <div class="mt-2">
+                            <img src="{{ asset('storage/'.$project->cover_image) }}"
+                                class="img-thumbnail" style="max-height:140px;">
+                            <div class="form-check mt-1">
+                                <input class="form-check-input" type="checkbox" name="remove_cover" value="1" id="remove_cover">
+                                <label class="form-check-label" for="remove_cover">Hapus gambar sampul</label>
+                            </div>
+                        </div>
+                    @endif
                 </div>
                 @endif
 
@@ -131,7 +153,7 @@
             </div>
 
             <div class="mt-4">
-                <button class="btn btn-dark">Simpan</button>
+                <button type="submit" class="btn btn-dark">Simpan</button>
                 <button type="button" id="btn-cancel-project" class="btn btn-light btn-sm">Batal</button>
             </div>
 

@@ -1,15 +1,15 @@
 @can('lihat daftar proyek')
 <form action="{{ route('projects.offerbuild.store') }}" method="POST">
     @csrf
-                        @if ($errors->any())
-                                        <div class="alert alert-danger">
-                                            <ul class="mb-0">
-                                                @foreach ($errors->all() as $error)
-                                                    <li>{{ $error }}</li>
-                                                @endforeach
-                                            </ul>
-                                        </div>
-                                    @endif
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            <ul class="mb-0">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <input type="hidden" name="project_id" value="{{ $project->id }}">
 
@@ -225,7 +225,7 @@
                 <div class="border p-3">{{ $rab->notes }}</div>
             </div>
         @endif --}}
-
+            @include('projects.partials.spektek-build')
     <div class="text-end mt-4">
         <button class="btn btn-dark">Simpan Penawaran</button>
     </div>
@@ -312,7 +312,7 @@
     function loadRabItems() {
 
         let rabId = $('#rab_process_id').val();
-
+        renderBuildSpecs([]);
         console.log('RAB ID:', rabId);
 
         if (!rabId) {
@@ -489,7 +489,8 @@
                 .text(formatRupiah(
                     res.header.grand_total
                 ));
-
+            renderBuildSpecs(res.specs);
+            calculateOfferTotal();
         }).fail(function(xhr) {
 
             console.error(

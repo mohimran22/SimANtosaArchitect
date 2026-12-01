@@ -412,47 +412,15 @@ public function items($id)
             'extra_discount' => '0.000',
             'notes' => $rab->notes,
         ],
+        'specs'  => $rab->specifications()->get()->map(fn ($spec) => [
+            'uraian'      => $spec->uraian,
+            'spesifikasi' => $spec->spesifikasi,
+            'image_url'   => $spec->image_path
+                ? asset('storage/' . $spec->image_path)
+                : null,
+        ]),
     ]);
 }
-// public function items($id)
-// {
-//     $rab = RabProcess::with([
-//         'items' => function ($query) {
-//             $query->orderBy('order_no');
-//         }
-//     ])->findOrFail($id);
-
-//     $subtotal = $rab->items->sum(function ($item) {
-//         return (float) $item->total;
-//     });
-
-//     $discount = (float) ($rab->discount ?? 0);
-//     $shipping = (float) ($rab->shipping ?? 0);
-//     $taxRate = (float) ($rab->tax_rate ?? 0);
-
-//     $subtotalAfterDiscount = $subtotal - $discount;
-
-//     $taxTotal = $subtotalAfterDiscount * ($taxRate / 100);
-
-//     $grandTotal = $subtotalAfterDiscount + $taxTotal + $shipping;
-
-//     return response()->json([
-//         'items' => $rab->items,
-
-//         'header' => [
-//             'tax_rate' => $taxRate,
-//             'discount' => $discount,
-//             'shipping' => $shipping,
-
-//             'subtotal' => $subtotal,
-//             'subtotal_after_discount' => $subtotalAfterDiscount,
-//             'tax_total' => $taxTotal,
-//             'grand_total' => $grandTotal,
-//             'extra_discount' => 0,
-//             'notes' => $rab->notes,
-//         ],
-//     ]);
-// }
 
 public function upload(Request $request)
 {

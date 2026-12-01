@@ -1,5 +1,5 @@
 @can('lihat daftar proyek')
-<form action="{{ route('projects.store') }}" method="POST">
+<form action="{{ route('projects.store') }}" method="POST" enctype="multipart/form-data">
     @csrf
     @if ($errors->any())
         <div class="alert alert-danger">
@@ -123,7 +123,7 @@
             </div>
 
             <div class="col-md-4" id="contractor-wrapper" style="display:none;">
-                <label class="form-label required">Kontraktor</label>
+                <label class="form-label">Kontraktor</label>
                 <select name="contractor_ids[]" id="contractor_ids" multiple disabled
                         class="form-select select2 @error('contractor_ids') is-invalid @enderror"
                         data-placeholder="-- Pilih Kontraktor --">
@@ -137,6 +137,22 @@
                 @error('contractor_ids')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
+            </div>
+            <div class="col-md-4" id="cover-wrapper" style="display:none;">
+                <label class="form-label">Gambar Sampul Laporan (Opsional)</label>
+                <input type="file" name="cover_image" id="cover_image" disabled
+                    accept="image/png,image/jpeg"
+                    class="form-control @error('cover_image') is-invalid @enderror">
+                <small class="text-muted">JPG/PNG, maks 5 MB. Gunakan rasio A4 portrait (210 x 297).</small>
+                @error('cover_image')
+                    <div class="invalid-feedback">{{ $message }}</div>
+                @enderror
+
+                @if(!empty($project?->cover_image))
+                    <div class="mt-2">
+                        <img src="{{ asset('storage/'.$project->cover_image) }}" class="img-thumbnail" style="max-height:120px;">
+                    </div>
+                @endif
             </div>
         </div>         
     </div>
@@ -238,7 +254,10 @@ $(function () {
     function toggleContractor() {
         const isBuild = $('select[name="project_type"]').val() === '3';
         $('#contractor-wrapper').toggle(isBuild);
-        $('#contractor_ids').prop('disabled', !isBuild).prop('required', isBuild);
+        $('#contractor_ids').prop('disabled', !isBuild);
+
+        $('#cover-wrapper').toggle(isBuild);
+        $('#cover_image').prop('disabled', !isBuild);
     }
     $('select[name="project_type"]').on('change', toggleContractor);
     toggleContractor();
