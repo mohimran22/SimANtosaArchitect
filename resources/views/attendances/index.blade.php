@@ -51,14 +51,14 @@
 
                         <div class="btn-list">
                             <a href="{{ route('attendance.export') }}"
-                            class="btn btn-dark"
+                            class="btn btn-dark btn-export-excel"
                             target="_blank">
                                 <i class="ti ti-file-export me-1"></i>
                                 Ekspor Excel
                             </a>
 
                             <a href="{{ route('attendance.export.pdf') }}"
-                            class="btn btn-outline-dark"
+                            class="btn btn-outline-dark btn-export-pdf"
                             target="_blank">
                                 <i class="ti ti-printer me-1"></i>
                                 Cetak

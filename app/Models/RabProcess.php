@@ -59,5 +59,9 @@ class RabProcess extends Model
     {
         return $this->belongsTo(User::class, 'updated_by');
     }
-
+    public function specifications()
+{
+    return $this->hasMany(RabProcessSpec::class, 'rab_process_id')
+        ->orderBy('order_no');
+}
 }

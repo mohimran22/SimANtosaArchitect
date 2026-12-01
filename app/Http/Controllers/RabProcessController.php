@@ -45,6 +45,10 @@ class RabProcessController extends Controller
         'items.*.price' => 'required|numeric|min:0',
         'items.*.total' => 'required|numeric|min:0',
         'items.*.order_no' => 'required|integer|min:1',
+        'specs' => 'nullable|array|max:50',
+        'specs.*.uraian' => 'required|string|max:255',
+        'specs.*.spesifikasi' => 'nullable|string|max:255',
+        'specs.*.image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
     ]);
 
     if ($validator->fails()) {
@@ -54,30 +58,24 @@ class RabProcessController extends Controller
             ->withErrors($validator)
             ->withInput();
     }
-
+    $uploadedPaths = [];
     DB::beginTransaction();
 
     try {
 
-        $profit =
-            (float) ($request->profit ?? 0);
+        $profit = (float) ($request->profit ?? 0);
 
-        $overhead =
-            (float) ($request->overhead ?? 0);
+        $overhead = (float) ($request->overhead ?? 0);
 
-        $discount =
-            (float) ($request->discount ?? 0);
+        $discount = (float) ($request->discount ?? 0);
 
-        $taxRate =
-            (float) ($request->tax_rate ?? 0);
+        $taxRate = (float) ($request->tax_rate ?? 0);
 
-        $shipping =
-            (float) ($request->shipping ?? 0);
+        $shipping = (float) ($request->shipping ?? 0);
 
         $baseSubtotal = 0;
 
         $subtotal = 0;
-
 
         foreach ($request->items as $item) {
 
@@ -125,110 +123,79 @@ class RabProcessController extends Controller
             + $taxTotal
             + $shipping;
 
-
         $rab = RabProcess::create([
-
-            'project_id' =>
-                $request->project_id,
-
-            'contact_name' =>
-                $request->contact_name,
-            'notes' =>
-                $request->notes,
-            'job_location' =>
-                $request->job_location,
+            'project_id' => $request->project_id,
+            'contact_name' => $request->contact_name,
+            'notes' => $request->notes,
+            'job_location' => $request->job_location,
             'job_duration' => $request->job_duration,
-            'base_subtotal' =>
-                $baseSubtotal,
-
-            'profit' =>
-                $profit,
-
+            'base_subtotal' => $baseSubtotal,
+            'profit' => $profit,
             'overhead' => $overhead,
-
-            'subtotal' =>
-                $subtotal,
-
-            'discount' =>
-                $discount,
-
-            'subtotal_after_discount' =>
-                $subtotalAfterDiscount,
-
-            'tax_rate' =>
-                $taxRate,
-
-            'tax_total' =>
-                $taxTotal,
-
-            'shipping' =>
-                $shipping,
-
-            'grand_total' =>
-                $grandTotal,
-
-            'created_by' =>
-                auth()->id(),
+            'subtotal' => $subtotal,
+            'discount' => $discount,
+            'subtotal_after_discount' => $subtotalAfterDiscount,
+            'tax_rate' => $taxRate,
+            'tax_total' => $taxTotal,
+            'shipping' => $shipping,
+            'grand_total' => $grandTotal,
+            'created_by' => auth()->id(),
         ]);
 
         foreach ($request->items as $index => $item) {
 
-            $volume =
-                (float) $item['volume'];
+            $volume = (float) $item['volume'];
 
-            $basePrice =
-                (float) $item['base_price'];
+            $basePrice = (float) $item['base_price'];
 
-            $overheadAmount =
-                $basePrice * $overhead / 100;
+            $overheadAmount = $basePrice * $overhead / 100;
 
-            $profitAmount =
-                $basePrice * $profit / 100;
-
+            $profitAmount = $basePrice * $profit / 100;
 
             $price =
                 $basePrice
                 + $overheadAmount
                 + $profitAmount;
 
-            $total =
-                $volume * $price;
-
+            $total = $volume * $price;
 
             RabProcessItem::create([
+                'rab_process_id' => $rab->id,
+                'floor_name' => $item['floor_name'],
+                'category_name' => $item['category_name'],
+                'job_name' => $item['job_name'],
+                'description' => $item['description'] ?? null,
+                'satuan' => $item['satuan'],
+                'volume' => $volume,
+                'base_price' => $basePrice,
+                'price' => $price,
+                'total' => $total,
+                'order_no' => $index + 1,
+            ]);
+        }
+        $specOrder = 1;
 
-                'rab_process_id' =>
-                    $rab->id,
+        foreach ($request->input('specs', []) as $key => $spec) {
 
-                'floor_name' =>
-                    $item['floor_name'],
+            $imagePath = null;
 
-                'category_name' =>
-                    $item['category_name'],
+            if ($request->hasFile("specs.$key.image")) {
 
-                'job_name' =>
-                    $item['job_name'],
+                $imagePath = $request->file("specs.$key.image")
+                    ->store('rab-specs', 'public');
 
-                'description' =>
-                    $item['description'] ?? null,
+                if ($imagePath === false) {
+                    throw new \RuntimeException('Gambar spesifikasi gagal diupload.');
+                }
 
-                'satuan' =>
-                    $item['satuan'],
+                $uploadedPaths[] = $imagePath;
+            }
 
-                'volume' =>
-                    $volume,
-
-                'base_price' =>
-                    $basePrice,
-
-                'price' =>
-                    $price,
-
-                'total' =>
-                    $total,
-
-                'order_no' =>
-                    $index + 1,
+            $rab->specifications()->create([
+                'order_no' => $specOrder++,
+                'uraian' => $spec['uraian'],
+                'spesifikasi' => $spec['spesifikasi'] ?? null,
+                'image_path' => $imagePath,
             ]);
         }
         $project = Project::findOrFail($request->project_id);
@@ -244,39 +211,40 @@ class RabProcessController extends Controller
                 'completed_at' => now(),
             ]);
         }
-        DB::commit();
-        $this->notifyProjectEvent(
-            $project,
-            'rab_created'
-        );
-
-        return redirect()
-            ->back()
-            ->with(
-                'success',
-                'RAB berhasil disimpan.'
-            );
-
+                DB::commit();
 
     } catch (\Throwable $e) {
 
         DB::rollBack();
+
+        // rollback tidak menghapus file, jadi hapus manual
+        Storage::disk('public')->delete($uploadedPaths);
 
         report($e);
 
         return redirect()
             ->back()
             ->withInput()
-            ->with(
-                'error',
-                'RAB gagal disimpan: ' . $e->getMessage()
-            );
+            ->with('error', 'RAB gagal disimpan: ' . $e->getMessage());
     }
+
+    // di luar try: data sudah tersimpan
+    try {
+        $this->notifyProjectEvent($project, 'rab_created');
+    } catch (\Throwable $e) {
+        report($e);
+    }
+
+    return redirect()
+        ->back()
+        ->with('success', 'RAB berhasil disimpan.');
 }
+
 public function exportPdf(Project $project)
 {
     $rab = $project->rab()->with([
-        'items'
+        'items',
+        'specifications',
     ])->first();
 
     if (!$rab) abort(404);
@@ -555,8 +523,8 @@ public function structure($id)
         'items' => $rab->items
     ]);
 }
-public function update(Request $request, Project $project, RabProcess $rab) {
-
+public function update(Request $request, Project $project, RabProcess $rab) 
+{
 
     if ($rab->project_id !== $project->id) {
 
@@ -566,75 +534,35 @@ public function update(Request $request, Project $project, RabProcess $rab) {
 
     $validator = Validator::make($request->all(), [
 
-        'project_id' =>
-            'required|exists:projects,id',
-
-        'contact_name' =>
-            'required|string|max:255',
-
-        'job_location' =>
-            'required|string|max:255',
-
-        'job_duration' =>
-            'nullable|string',
-
-        'profit' =>
-            'nullable|numeric|min:0|max:100',
-
-        'overhead' =>
-            'nullable|numeric|min:0|max:100',
-
-        'discount' =>
-            'nullable|numeric|min:0',
-
-        'tax_rate' =>
-            'nullable|numeric|min:0|max:100',
-
-        'shipping' =>
-            'nullable|numeric|min:0',
+        'project_id' => 'required|exists:projects,id',
+        'contact_name' => 'required|string|max:255',
+        'job_location' => 'required|string|max:255',
+        'job_duration' => 'nullable|string',
+        'profit' => 'nullable|numeric|min:0|max:100',
+        'overhead' => 'nullable|numeric|min:0|max:100',
+        'discount' => 'nullable|numeric|min:0',
+        'tax_rate' => 'nullable|numeric|min:0|max:100',
+        'shipping' => 'nullable|numeric|min:0',
         'notes' => 'nullable|string',
 
-        /*
-        |--------------------------------------------------------------------------
-        | ITEMS
-        |--------------------------------------------------------------------------
-        */
-
-        'items' =>
-            'required|array|min:1',
-
-        'items.*.id' =>
-            'nullable',
-
-        'items.*.floor_name' =>
-            'required|string|max:255',
-
-        'items.*.category_name' =>
-            'required|string|max:255',
-
-        'items.*.job_name' =>
-            'required|string|max:255',
-
-        'items.*.description' =>
-            'nullable|string',
-
-        'items.*.satuan' =>
-            'required|string|max:100',
-
-        'items.*.volume' =>
-            'required|numeric|gt:0',
-
-        'items.*.base_price' =>
-            'required|numeric|min:0',
-
-        'items.*.price' =>
-            'nullable|numeric|min:0',
-
-        'items.*.total' =>
-            'nullable|numeric|min:0',
-
-        'items.*.order_no' =>
-            'required|integer|min:1',
+        'items' => 'required|array|min:1',
+        'items.*.id' => 'nullable',
+        'items.*.floor_name' => 'required|string|max:255',
+        'items.*.category_name' => 'required|string|max:255',
+        'items.*.job_name' => 'required|string|max:255',
+        'items.*.description' => 'nullable|string',
+        'items.*.satuan' => 'required|string|max:100',
+        'items.*.volume' => 'required|numeric|gt:0',
+        'items.*.base_price' => 'required|numeric|min:0',
+        'items.*.price' => 'nullable|numeric|min:0',
+        'items.*.total' => 'nullable|numeric|min:0',
+        'items.*.order_no' => 'required|integer|min:1',
+        'specs' => 'nullable|array|max:15',
+        'specs.*.id' => 'nullable|integer',
+        'specs.*.uraian' => 'required|string|max:255',
+        'specs.*.spesifikasi' => 'nullable|string|max:255',
+        'specs.*.image' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+        'specs.*.remove_image' => 'nullable|boolean',
     ]);
 
 
@@ -647,14 +575,7 @@ public function update(Request $request, Project $project, RabProcess $rab) {
 
     }
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | PROJECT_ID DARI FORM HARUS SESUAI DENGAN ROUTE
-    |--------------------------------------------------------------------------
-    */
-
-    if ($request->project_id !== $project->id) {
+    if ((int) $request->project_id !== (int) $project->id) {
 
         return redirect()
             ->back()
@@ -666,17 +587,11 @@ public function update(Request $request, Project $project, RabProcess $rab) {
 
     }
 
-
+    $newPaths = [];
+    $oldPaths = [];
     DB::beginTransaction();
 
-
     try {
-
-        /*
-        |--------------------------------------------------------------------------
-        | GLOBAL RAB VALUES
-        |--------------------------------------------------------------------------
-        */
 
         $profit =
             (float) ($request->profit ?? 0);
@@ -693,13 +608,6 @@ public function update(Request $request, Project $project, RabProcess $rab) {
         $shipping =
             (float) ($request->shipping ?? 0);
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | CALCULATE SUBTOTAL
-        |--------------------------------------------------------------------------
-        */
-
         $baseSubtotal = 0;
 
         $subtotal = 0;
@@ -713,110 +621,44 @@ public function update(Request $request, Project $project, RabProcess $rab) {
             $basePrice =
                 (float) $item['base_price'];
 
-
-            /*
-            |--------------------------------------------------------------------------
-            | BASE SUBTOTAL
-            |--------------------------------------------------------------------------
-            */
-
             $baseTotal =
                 $volume * $basePrice;
 
             $baseSubtotal += $baseTotal;
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | OVERHEAD
-            |--------------------------------------------------------------------------
-            */
 
             $overheadAmount =
                 $basePrice
                 * $overhead
                 / 100;
 
-
-            /*
-            |--------------------------------------------------------------------------
-            | PROFIT
-            |--------------------------------------------------------------------------
-            */
-
             $profitAmount =
                 $basePrice
                 * $profit
                 / 100;
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | FINAL PRICE
-            |--------------------------------------------------------------------------
-            */
 
             $price =
                 $basePrice
                 + $overheadAmount
                 + $profitAmount;
 
-
-            /*
-            |--------------------------------------------------------------------------
-            | ITEM TOTAL
-            |--------------------------------------------------------------------------
-            */
-
-            $total =
-                $volume * $price;
-
-
+            $total = $volume * $price;
             $subtotal += $total;
         }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | DISCOUNT
-        |--------------------------------------------------------------------------
-        */
 
         $subtotalAfterDiscount = max(
             0,
             $subtotal - $discount
         );
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | TAX
-        |--------------------------------------------------------------------------
-        */
-
         $taxTotal =
             $subtotalAfterDiscount
             * $taxRate
             / 100;
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | GRAND TOTAL
-        |--------------------------------------------------------------------------
-        */
-
         $grandTotal =
             $subtotalAfterDiscount
             + $taxTotal
             + $shipping;
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | UPDATE RAB HEADER
-        |--------------------------------------------------------------------------
-        */
 
         $rab->update([
 
@@ -861,13 +703,6 @@ public function update(Request $request, Project $project, RabProcess $rab) {
             'updated_by' => auth()->id(),
         ]);
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | SYNC RAB ITEMS
-        |--------------------------------------------------------------------------
-        */
-
         $submittedItemIds = [];
 
 
@@ -881,13 +716,6 @@ public function update(Request $request, Project $project, RabProcess $rab) {
 
             $basePrice =
                 (float) $item['base_price'];
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | HITUNG ULANG PRICE
-            |--------------------------------------------------------------------------
-            */
 
             $overheadAmount =
                 $basePrice
@@ -905,22 +733,8 @@ public function update(Request $request, Project $project, RabProcess $rab) {
                 + $overheadAmount
                 + $profitAmount;
 
-
-            /*
-            |--------------------------------------------------------------------------
-            | HITUNG ULANG TOTAL
-            |--------------------------------------------------------------------------
-            */
-
             $total =
                 $volume * $price;
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | ITEM LAMA
-            |--------------------------------------------------------------------------
-            */
 
             if (!empty($item['id'])) {
 
@@ -934,14 +748,6 @@ public function update(Request $request, Project $project, RabProcess $rab) {
                     )
                     ->first();
 
-
-                /*
-                |--------------------------------------------------------------------------
-                | Kalau ID tidak ditemukan / bukan milik RAB ini,
-                | jangan update sembarang item.
-                |--------------------------------------------------------------------------
-                */
-
                 if (!$rabItem) {
 
                     throw new \Exception(
@@ -949,7 +755,6 @@ public function update(Request $request, Project $project, RabProcess $rab) {
                     );
 
                 }
-
 
                 $rabItem->update([
 
@@ -989,13 +794,6 @@ public function update(Request $request, Project $project, RabProcess $rab) {
                     $rabItem->id;
 
             }
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | ITEM BARU
-            |--------------------------------------------------------------------------
-            */
 
             else {
 
@@ -1042,57 +840,85 @@ public function update(Request $request, Project $project, RabProcess $rab) {
             }
         }
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | DELETE ITEM YANG SUDAH DIHAPUS DI FRONTEND
-        |--------------------------------------------------------------------------
-        */
-
-        RabProcessItem::where(
-            'rab_process_id',
-            $rab->id
-        )
-            ->whereNotIn(
-                'id',
-                $submittedItemIds
-            )
+        RabProcessItem::where('rab_process_id', $rab->id)
+            ->whereNotIn('id', $submittedItemIds)
             ->delete();
 
+        $existing = $rab->specifications()->get()->keyBy('id');
+        $keptIds = [];
+        $order = 1;
+
+        foreach ($request->input('specs', []) as $key => $spec) {
+
+            // hanya cocokkan dengan spek milik RAB ini
+            $model = $existing->get((int) ($spec['id'] ?? 0))
+                ?? $rab->specifications()->make();
+
+            $oldPath = $model->image_path;
+
+            if ($request->hasFile("specs.$key.image")) {
+
+                $path = $request->file("specs.$key.image")
+                    ->store('rab-specs', 'public');
+
+                if ($path === false) {
+                    throw new \RuntimeException('Gambar spesifikasi gagal diupload.');
+                }
+
+                $newPaths[] = $path;
+                $model->image_path = $path;
+
+            } elseif (!empty($spec['remove_image'])) {
+
+                $model->image_path = null;
+            }
+
+            if ($oldPath && $oldPath !== $model->image_path) {
+                $oldPaths[] = $oldPath;
+            }
+
+            $model->fill([
+                'order_no' => $order++,
+                'uraian' => $spec['uraian'],
+                'spesifikasi' => $spec['spesifikasi'] ?? null,
+            ])->save();
+
+            $keptIds[] = $model->id;
+        }
+
+        // baris yang dihapus di form
+        foreach ($existing->except($keptIds) as $removed) {
+
+            if ($removed->image_path) {
+                $oldPaths[] = $removed->image_path;
+            }
+
+            $removed->delete();
+        }
 
         DB::commit();
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | SUCCESS
-        |--------------------------------------------------------------------------
-        */
-
-        return redirect()
-            ->back()
-            ->with(
-                'success',
-                'RAB berhasil diperbarui.'
-            );
-
 
     } catch (\Throwable $e) {
 
         DB::rollBack();
 
-        report($e);
+        // gagal: hapus hanya gambar yang BARU diupload
+        Storage::disk('public')->delete($newPaths);
 
+        report($e);
 
         return redirect()
             ->back()
             ->withInput()
-            ->with(
-                'error',
-                'RAB gagal diperbarui: '
-                . $e->getMessage()
-            );
+            ->with('error', 'RAB gagal diperbarui: ' . $e->getMessage());
     }
+
+    // berhasil: baru hapus gambar lama
+    Storage::disk('public')->delete($oldPaths);
+
+    return redirect()
+        ->back()
+        ->with('success', 'RAB berhasil diperbarui.');
 }
 public function loadDraft(RabProcess $rab)
 {

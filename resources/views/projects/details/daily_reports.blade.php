@@ -179,7 +179,80 @@
 
         const modal = new bootstrap.Modal(document.getElementById('dailyModal'));
         const modalBody = document.getElementById('dailyModalBody');
+        // ===== Lightbox foto: geser kiri/kanan =====
+        const pv = document.createElement('div');
+        pv.className = 'pv-overlay';
+        pv.innerHTML = `
+            <div class="pv-top">
+                <span class="pv-count"></span>
+                <span class="pv-name"></span>
+                <button type="button" class="pv-close">&times;</button>
+            </div>
+            <div class="pv-track"></div>
+            <button type="button" class="pv-nav pv-prev">&#10094;</button>
+            <button type="button" class="pv-nav pv-next">&#10095;</button>
+        `;
+        // ditaruh di dalam #dailyModal supaya tidak bentrok dengan focus-trap Bootstrap
+        document.getElementById('dailyModal').appendChild(pv);
 
+        const pvTrack = pv.querySelector('.pv-track');
+        const pvCount = pv.querySelector('.pv-count');
+        const pvName  = pv.querySelector('.pv-name');
+        let pvItems = [];
+
+        function pvIndex(){
+            return Math.round(pvTrack.scrollLeft / pvTrack.clientWidth);
+        }
+        function pvUpdate(){
+            const i = pvIndex();
+            if(!pvItems[i]) return;
+            pvCount.textContent = `${i + 1} / ${pvItems.length}`;
+            pvName.textContent  = pvItems[i].name;
+        }
+        function pvGo(i){
+            i = Math.max(0, Math.min(pvItems.length - 1, i));
+            pvTrack.scrollTo({left: i * pvTrack.clientWidth, behavior: 'smooth'});
+        }
+        function pvOpen(items, start){
+            pvItems = items;
+            pvTrack.innerHTML = items.map(it =>
+                `<div class="pv-slide"><img src="${it.src}" alt=""></div>`
+            ).join('');
+            pv.classList.add('show');
+            pvTrack.scrollTo({left: start * pvTrack.clientWidth, behavior: 'instant'});
+            pvUpdate();
+        }
+        function pvClose(){
+            pv.classList.remove('show');
+            pvTrack.innerHTML = '';
+        }
+
+        pvTrack.addEventListener('scroll', pvUpdate);
+        pv.querySelector('.pv-close').addEventListener('click', pvClose);
+        pv.querySelector('.pv-prev').addEventListener('click', () => pvGo(pvIndex() - 1));
+        pv.querySelector('.pv-next').addEventListener('click', () => pvGo(pvIndex() + 1));
+
+        // klik foto di dalam modal detail
+        modalBody.addEventListener('click', function(e){
+            const a = e.target.closest('.doc-photo');
+            if(!a) return;
+            e.preventDefault();
+
+            const group = [...modalBody.querySelectorAll(`.doc-photo[data-gallery="${a.dataset.gallery}"]`)];
+            const items = group.map(el => ({src: el.getAttribute('href'), name: el.dataset.name}));
+            pvOpen(items, group.indexOf(a));
+        });
+
+        // keyboard (desktop): ← → dan Esc
+        document.addEventListener('keydown', function(e){
+            if(!pv.classList.contains('show')) return;
+            if(e.key === 'Escape'){ e.stopPropagation(); pvClose(); }
+            if(e.key === 'ArrowLeft')  pvGo(pvIndex() - 1);
+            if(e.key === 'ArrowRight') pvGo(pvIndex() + 1);
+        }, true);
+
+        // kalau modal utama ditutup, lightbox ikut tertutup
+        document.getElementById('dailyModal').addEventListener('hidden.bs.modal', pvClose);
         let workIndex = 0;
         let workerIndex = 0;
         let materialIndex = 0;
@@ -1316,8 +1389,11 @@
 
                     html += `
                         <div style="width:120px">
-                            <a href="${fileUrl}" target="_blank">
-                                <img src="${fileUrl}" 
+                            <a href="${fileUrl}"
+                            class="doc-photo"
+                            data-gallery="${category}"
+                            data-name="${doc.file_name}">
+                                <img src="${fileUrl}"
                                     class="img-fluid rounded shadow-sm mb-1">
                             </a>
                             <small class="d-block text-truncate">${doc.file_name}</small>

@@ -1,16 +1,16 @@
-<form id="rab-edit-form" action="{{ route('projects.rab.update', [$project->id, $rab->id]) }}" method="POST">
+<form id="rab-edit-form" action="{{ route('projects.rab.update', [$project->id, $rab->id]) }}" method="POST" enctype="multipart/form-data">
     @csrf
     @method('PUT')
 
-                        @if ($errors->any())
-                                        <div class="alert alert-danger">
-                                            <ul class="mb-0">
-                                                @foreach ($errors->all() as $error)
-                                                    <li>{{ $error }}</li>
-                                                @endforeach
-                                            </ul>
-                                        </div>
-                                    @endif
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            <ul class="mb-0">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <input type="hidden" name="project_id" value="{{ $project->id }}">
 
@@ -400,6 +400,7 @@
         <input type="hidden" name="tax_total" id="rab_tax_total" value="{{ $rab->tax_total }}">
         <input type="hidden" name="grand_total" id="rab_grand_total" value="{{ $rab->grand_total }}">
             <div id="rabEditItemsContainer"></div>
+    @include('projects.steps.spektek', ['specs' => $rab->specifications])
     <h4 class="fw-bold mb-3">Keterangan</h4>
 
     <textarea name="notes" rows="3" class="form-control">{{ old('notes', $rab->notes) }}</textarea>

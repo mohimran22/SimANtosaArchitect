@@ -1,5 +1,5 @@
 @php
-$rab = $project->rab()->with(['items'])->first();
+$rab = $project->rab()->with(['items', 'specifications'])->first();
 
 function numberToLetters($num) {
     $letters = '';
@@ -39,7 +39,7 @@ function numberToLetters($num) {
             </div>
         </div>
 
-        <h5 class="fw-bold mt-5 mb-3">Rincian Pekerjaan</h5>
+        <h5 class="fw-bold gap-2 mt-5">Rincian Pekerjaan</h5>
         <div class="table-responsive">
             <table class="table table-bordered align-middle">
                 <thead>
@@ -238,7 +238,7 @@ function numberToLetters($num) {
                 </tfoot>
             </table>
         </div>
-
+        @include('projects.partials.spektek-detail')
         @if($rab->notes)
             <div class="mt-4">
                 <h5 class="fw-bold">Keterangan</h5>

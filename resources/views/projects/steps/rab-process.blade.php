@@ -1,15 +1,15 @@
 @can('lihat daftar proyek')
 <form id="rabForm" action="{{ route('projects.rab.store') }}" method="POST" enctype="multipart/form-data">
     @csrf
-                        @if ($errors->any())
-                                        <div class="alert alert-danger">
-                                            <ul class="mb-0">
-                                                @foreach ($errors->all() as $error)
-                                                    <li>{{ $error }}</li>
-                                                @endforeach
-                                            </ul>
-                                        </div>
-                                    @endif
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            <ul class="mb-0">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <input type="hidden" name="project_id" value="{{ $project->id }}">
 
@@ -529,9 +529,10 @@
         <input type="hidden" name="tax_total" id="rab_tax_total">
         <input type="hidden" name="grand_total" id="rab_grand_total">                  
     <div id="rabItemsContainer"></div>
+    @include('projects.steps.spektek')
     <h4 class="fw-bold mb-3">Keterangan</h4>
 
-    <textarea name="notes" rows="3" class="form-control"></textarea>
+    <textarea name="notes" rows="3" class="form-control">{{ old('notes') }}</textarea>
 </form>
 @endcan
 
@@ -573,16 +574,7 @@
 
         const errorElement = document.getElementById('rabImportError');
 
-        // const previewElement = document.getElementById('rabImportPreview');
-
         const confirmButton = document.getElementById('btnConfirmImportRab');
-
-        // if (!previewElement) {
-        //     console.error(
-        //         '#rabImportPreview tidak ditemukan.'
-        //     );
-        //     return;
-        // }
 
         if (errorElement) {
             errorElement.classList.add('d-none');
@@ -592,12 +584,6 @@
         if (confirmButton) {
             confirmButton.disabled = true;
         }
-
-        // previewElement.innerHTML = `
-        //     <div class="text-muted">
-        //         Membaca file Excel...
-        //     </div>
-        // `;
 
         try {
 
@@ -629,10 +615,6 @@
 
             importedRabItems = validateRabExcelWorksheet(worksheet);
 
-            // renderRabImportPreview(
-            //     importedRabItems
-            // );
-
             if (confirmButton) {
 
                 confirmButton.disabled =
@@ -660,15 +642,6 @@
                 );
 
             }
-
-            // previewElement.innerHTML = `
-            //     <div class="alert alert-danger mb-0">
-            //         ${escapeHtml(
-            //             error.message ||
-            //             'Terjadi kesalahan saat membaca file Excel.'
-            //         )}
-            //     </div>
-            // `;
 
             if (confirmButton) {
                 confirmButton.disabled = true;
@@ -1015,8 +988,7 @@
                 )
             ) {
 
-                currentFloor =
-                    floorText.trim();
+                currentFloor = floorText.trim();
 
                 currentCategory = '';
                 currentJobType = '';
@@ -1035,8 +1007,7 @@
                 uraian
             ) {
 
-                currentCategory =
-                    uraian.trim();
+                currentCategory = uraian.trim();
 
                 currentJobType = '';
 
@@ -1049,13 +1020,9 @@
 
             }
 
-            const isNumberNo =
-                /^\d+$/.test(no);
+            const isNumberNo = /^\d+$/.test(no);
 
-
-            const hasNoSatuan =
-                !satuan;
-
+            const hasNoSatuan = !satuan;
 
             const hasNoVolume =
                 volumeRaw === '' ||
@@ -1170,32 +1137,23 @@
                     'item_' +
                     (++itemCounter),
 
-                floor_name:
-                    currentFloor,
+                floor_name: currentFloor,
 
-                category_name:
-                    currentCategory,
+                category_name: currentCategory,
 
-                job_name:
-                    uraian,
+                job_name: uraian,
 
-                description:
-                    currentJobType || '',
+                description: currentJobType || '',
 
-                satuan:
-                    satuan,
+                satuan: satuan,
 
-                volume:
-                    volume,
+                volume: volume,
 
-                base_price:
-                    basePrice,
+                base_price: basePrice,
 
-                price:
-                    price,
+                price: price,
 
-                total:
-                    total,
+                total: total,
 
                 order_no:
                     rabItems.length +

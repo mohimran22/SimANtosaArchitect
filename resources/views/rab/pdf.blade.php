@@ -120,5 +120,9 @@
 
     @include('rab.pdf-detail')
 
+    <div class="page-break"></div>
+
+    @include('rab.pdf-spektek')
+
 </body>
 </html>
