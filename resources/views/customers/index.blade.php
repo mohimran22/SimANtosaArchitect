@@ -3,7 +3,7 @@
 @section('content')
     @php
         $cards = [
-            1 => ['label' => 'Leads',  'icon' => 'ti-user-search'],
+            1 => ['label' => 'Total Leads',  'icon' => 'ti-user-search'],
             2 => ['label' => 'Prospek',      'icon' => 'ti-target-arrow'],
             3 => ['label' => 'New Customer', 'icon' => 'ti-user-plus'],
             4 => ['label' => 'Silver',       'icon' => 'ti-medal'],
@@ -68,6 +68,18 @@
         .cust-name:hover { color: #4f46e5; }
         .cust-email { font-size: .75rem; color: #98a2b3; }
 
+        /* ---------- Channel Pemasaran ---------- */
+        .channel-wrap { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+        .channel-wrap::-webkit-scrollbar { display: none; }
+        .channel-item { flex: 0 0 auto; min-width: 150px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid #eef0f4; border-radius: 12px; background: #fff; cursor: pointer; text-align: left; transition: .15s; }
+        .channel-item:hover { border-color: #c7d2fe; background: #fafbff; }
+        .channel-item.active { border-color: #4f46e5; background: #eef2ff; }
+        .channel-item .ch-icon { width: 34px; height: 34px; border-radius: 10px; background: #f2f4f7; color: #475467; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+        .channel-item.active .ch-icon { background: #4f46e5; color: #fff; }
+        .channel-item .ch-name { font-size: .78rem; color: #667085; line-height: 1.2; }
+        .channel-item .ch-count { font-size: 1.15rem; font-weight: 700; color: #101828; line-height: 1.2; }
+        .channel-item .ch-pct { font-size: .68rem; color: #98a2b3; }
+
         /* DataTables */
         .dt-container .dt-search input { border-radius: 999px; padding-left: 14px; min-width: 240px; }
         .dt-container .dt-paging .dt-paging-button.current { background: #4f46e5 !important; color: #fff !important; border-color: #4f46e5 !important; border-radius: 8px; }
@@ -78,7 +90,7 @@
         <div class="container-xl">
             <div class="row g-2 align-items-center">
                 <div class="col">
-                    <h2>Daftar Member</h2>
+                    <h2>Customers</h2>
                     <div class="text-secondary small">Semua data pelanggan dalam satu tempat.</div>
                 </div>
                 <div class="col-12 col-md-auto ms-auto d-print-none">
@@ -148,6 +160,40 @@
             {{-- ===== Tabel ===== --}}
             <div class="card stat-card">
                 <div class="card-body">
+                    @if($canViewAll)
+                    {{-- ===== Channel Pemasaran ===== --}}
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="fw-semibold">Channel Pemasaran</div>
+                            <a href="#" id="resetChannel" class="small text-secondary d-none">Reset filter</a>
+                        </div>
+                        <div class="channel-wrap" id="channelCards">
+                            @php
+                                $channelIcons = [
+                                    'instagram' => 'ti-brand-instagram', 'whatsapp' => 'ti-brand-whatsapp',
+                                    'tiktok' => 'ti-brand-tiktok', 'facebook' => 'ti-brand-facebook',
+                                    'google' => 'ti-brand-google', 'website' => 'ti-world',
+                                    'referral' => 'ti-users-group', 'offline' => 'ti-building-store',
+                                ];
+                                $channelStats = $channelStats ?? [];
+                                $channelTotal = collect($channelStats)->sum('count');
+                            @endphp
+                            @forelse ($channelStats as $key => $ch)
+                                <button type="button" class="channel-item" data-channel="{{ $key }}">
+                                    <span class="ch-icon"><i class="ti {{ $channelIcons[strtolower($key)] ?? 'ti-speakerphone' }}"></i></span>
+                                    <span>
+                                        <span class="ch-name d-block">{{ $ch['label'] }}</span>
+                                        <span class="ch-count" data-ch-count="{{ $key }}">{{ number_format($ch['count']) }}</span>
+                                        <span class="ch-pct" data-ch-pct="{{ $key }}">{{ $channelTotal > 0 ? round($ch['count'] / $channelTotal * 100) : 0 }}%</span>
+                                    </span>
+                                </button>
+                            @empty
+                                <div class="text-secondary small">Belum ada data channel.</div>
+                            @endforelse
+                        </div>
+                    </div>
+                    @endif
+
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                         @if($canViewAll)
                         <div class="filter-tabs" id="loyaltyTabs">
@@ -193,7 +239,7 @@
 @push('js')
     <script>
         $(function () {
-            let activeLevel = '';
+            let activeLevel = '', activeChannel = '';
             let activeRange = '', rangeStart = '', rangeEnd = '';
 
             const table = $('#tableCustomers').DataTable({
@@ -204,10 +250,11 @@
                 ajax: {
                     url: '{{ route('customers.index') }}',
                     data: function (d) {
-                        d.loyalty    = activeLevel;
-                        d.range      = activeRange;
-                        d.date_start = rangeStart;
-                        d.date_end   = rangeEnd;
+                        d.loyalty = activeLevel;
+                        d.channel = activeChannel;
+                        d.range   = activeRange;
+                        d.date_start   = rangeStart;
+                        d.date_end     = rangeEnd;
                     }
                 },
                 columns: [
@@ -244,6 +291,24 @@
                 activeLevel = $(this).data('level');
                 table.ajax.reload();
             });
+            // Filter Channel Pemasaran (klik lagi untuk batal)
+            $('#channelCards').on('click', '.channel-item', function () {
+                const ch = $(this).data('channel');
+                const same = activeChannel === ch;
+                $('#channelCards .channel-item').removeClass('active');
+                activeChannel = same ? '' : ch;
+                if (!same) $(this).addClass('active');
+                $('#resetChannel').toggleClass('d-none', !activeChannel);
+                table.ajax.reload();
+            });
+            $('#resetChannel').on('click', function (e) {
+                e.preventDefault();
+                activeChannel = '';
+                $('#channelCards .channel-item').removeClass('active');
+                $(this).addClass('d-none');
+                table.ajax.reload();
+            });
+
             $('#rangeTabs').on('click', '.tab-btn', function () {
                 $('#rangeTabs .tab-btn').removeClass('active');
                 $(this).addClass('active');
@@ -265,6 +330,13 @@
             });
             // Update kartu setelah data di-reload (misal habis hapus)
             table.on('xhr.dt', function (e, settings, json) {
+                if (json && json.channel_stats) {
+                    const sum = Object.values(json.channel_stats).reduce((a, c) => a + c.count, 0);
+                    Object.entries(json.channel_stats).forEach(([key, c]) => {
+                        $('[data-ch-count="' + key + '"]').text(c.count.toLocaleString('id-ID'));
+                        $('[data-ch-pct="' + key + '"]').text((sum ? Math.round(c.count / sum * 100) : 0) + '%');
+                    });
+                }
                 if (!json || !json.stats) return;
                 $('[data-stat="total"]').text(json.total.toLocaleString('id-ID'));
 

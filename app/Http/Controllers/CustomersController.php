@@ -57,7 +57,11 @@ class CustomersController extends Controller
             if ($request->filled('loyalty')) {
                 $query->whereRaw('(' . Customer::levelSql() . ') = ?', [(int) $request->loyalty]);
             }
-    
+            if ($request->filled('channel')) {
+                $request->channel === '__none__'
+                    ? $query->where(fn($q) => $q->whereNull('customers.channel')->orWhere('customers.channel', ''))
+                    : $query->where('customers.channel', $request->channel);
+            }
             $customers = $query->get();
     
             $dt = DataTables::of($customers)
@@ -118,6 +122,7 @@ class CustomersController extends Controller
                 ->rawColumns(['customer', 'loyalty', 'action', 'last_contact']);
                 if ($canViewAll) {
                     $dt->with('stats', $this->loyaltyStats($baseQuery))
+                     ->with('channel_stats', $this->channelStats($baseQuery))
                     ->with('total', (clone $totalQuery)->count())
                     ->with('filtered_total', (clone $baseQuery)->count());
                 }
@@ -127,6 +132,7 @@ class CustomersController extends Controller
         return view('customers.index', [
             'canViewAll'    => $canViewAll,
             'stats'         => $canViewAll ? $this->loyaltyStats($baseQuery) : [],
+            'channelStats'  => $canViewAll ? $this->channelStats($baseQuery) : [], 
             'total'         => $canViewAll ? (clone $totalQuery)->count() : 0,
             'filteredTotal' => $canViewAll ? (clone $baseQuery)->count() : 0,
         ]);
@@ -151,6 +157,28 @@ class CustomersController extends Controller
 
         return $stats;
     }
+    private function channelStats($baseQuery): array
+{
+    $counts = (clone $baseQuery)
+        ->toBase()
+        ->reorder()
+        ->selectRaw("COALESCE(NULLIF(customers.channel, ''), '__none__') AS ch, COUNT(*) AS total")
+        ->groupBy('ch')
+        ->orderByDesc('total')
+        ->pluck('total', 'ch');
+
+    $stats = [];
+    foreach ($counts as $key => $total) {
+        // pakai accessor readable_channel supaya labelnya sama dengan kolom di tabel
+        $label = (new Customer)
+            ->forceFill(['channel' => $key === '__none__' ? null : $key])
+            ->readable_channel;
+
+        $stats[$key] = ['label' => $label, 'count' => (int) $total];
+    }
+
+    return $stats;
+}
         private function applyDateRange($query, Request $request)
     {
         $request->validate([
