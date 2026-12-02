@@ -165,7 +165,12 @@
                     <div class="mb-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <div class="fw-semibold">Channel Pemasaran</div>
-                            <a href="#" id="resetChannel" class="small text-secondary d-none">Reset filter</a>
+                            <div class="d-flex align-items-center gap-3">
+                                <a href="#" id="resetChannel" class="small text-secondary d-none">Reset filter</a>
+                                @if(!empty($canManageChannel))
+                                    <a href="{{ route('marketing-channels.index') }}" class="small text-secondary"><i class="ti ti-settings"></i> Atur channel</a>
+                                @endif
+                            </div>
                         </div>
                         <div class="channel-wrap" id="channelCards">
                             @php
