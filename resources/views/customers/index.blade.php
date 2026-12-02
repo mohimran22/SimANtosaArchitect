@@ -69,7 +69,14 @@
         .cust-email { font-size: .75rem; color: #98a2b3; }
 
         /* ---------- Channel Pemasaran ---------- */
-        .channel-wrap { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+        .channel-scroller { position: relative; }
+        .channel-wrap { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: none; scroll-behavior: smooth; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; cursor: grab; }
+        .channel-wrap.dragging { cursor: grabbing; scroll-behavior: auto; user-select: none; }
+        .channel-wrap.dragging .channel-item { pointer-events: none; }
+        .ch-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 32px; height: 32px; border-radius: 50%; border: 1px solid #e4e7ec; background: #fff; box-shadow: 0 2px 6px rgba(16,24,40,.12); display: none; align-items: center; justify-content: center; color: #344054; padding: 0; }
+        .ch-arrow:hover { background: #f9fafb; }
+        .ch-arrow.show { display: inline-flex; }
+        .ch-prev { left: -10px; } .ch-next { right: -10px; }
         .channel-wrap::-webkit-scrollbar { display: none; }
         .channel-item { flex: 0 0 auto; min-width: 150px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid #eef0f4; border-radius: 12px; background: #fff; cursor: pointer; text-align: left; transition: .15s; }
         .channel-item:hover { border-color: #c7d2fe; background: #fafbff; }
@@ -172,6 +179,8 @@
                                 @endif
                             </div>
                         </div>
+                        <div class="channel-scroller">
+                        <button type="button" class="ch-arrow ch-prev" aria-label="Geser ke kiri"><i class="ti ti-chevron-left"></i></button>
                         <div class="channel-wrap" id="channelCards">
                             @php
                                 $channelIcons = [
@@ -195,6 +204,8 @@
                             @empty
                                 <div class="text-secondary small">Belum ada data channel.</div>
                             @endforelse
+                        </div>
+                        <button type="button" class="ch-arrow ch-next" aria-label="Geser ke kanan"><i class="ti ti-chevron-right"></i></button>
                         </div>
                     </div>
                     @endif
@@ -296,6 +307,43 @@
                 activeLevel = $(this).data('level');
                 table.ajax.reload();
             });
+            // ===== Geser kartu channel: tombol panah, drag mouse, swipe sentuh, Shift+scroll =====
+            (function () {
+                const wrap = document.getElementById('channelCards');
+                if (!wrap) return;
+                const prev = document.querySelector('.ch-prev'), next = document.querySelector('.ch-next');
+
+                const updateArrows = () => {
+                    const max = wrap.scrollWidth - wrap.clientWidth;
+                    prev.classList.toggle('show', wrap.scrollLeft > 4);
+                    next.classList.toggle('show', wrap.scrollLeft < max - 4);
+                };
+                prev.addEventListener('click', () => wrap.scrollBy({ left: -wrap.clientWidth * 0.8 }));
+                next.addEventListener('click', () => wrap.scrollBy({ left:  wrap.clientWidth * 0.8 }));
+                wrap.addEventListener('scroll', updateArrows, { passive: true });
+                window.addEventListener('resize', updateArrows);
+                updateArrows();
+                setTimeout(updateArrows, 300);
+
+                // Drag dengan mouse (sentuhan sudah otomatis bisa di-swipe)
+                let down = false, moved = false, startX = 0, startLeft = 0;
+                wrap.addEventListener('pointerdown', e => {
+                    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+                    down = true; moved = false; startX = e.clientX; startLeft = wrap.scrollLeft;
+                });
+                window.addEventListener('pointermove', e => {
+                    if (!down) return;
+                    const dx = e.clientX - startX;
+                    if (!moved && Math.abs(dx) > 5) { moved = true; wrap.classList.add('dragging'); }
+                    if (moved) wrap.scrollLeft = startLeft - dx;
+                });
+                window.addEventListener('pointerup', () => {
+                    if (!down) return;
+                    down = false;
+                    if (moved) setTimeout(() => wrap.classList.remove('dragging'), 0);
+                });
+            })();
+
             // Filter Channel Pemasaran (klik lagi untuk batal)
             $('#channelCards').on('click', '.channel-item', function () {
                 const ch = $(this).data('channel');
@@ -303,6 +351,7 @@
                 $('#channelCards .channel-item').removeClass('active');
                 activeChannel = same ? '' : ch;
                 if (!same) $(this).addClass('active');
+                if (!same) this.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
                 $('#resetChannel').toggleClass('d-none', !activeChannel);
                 table.ajax.reload();
             });
