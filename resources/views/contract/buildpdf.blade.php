@@ -213,7 +213,7 @@ selanjutnya disebut sebagai <strong>Pihak Pertama</strong>.
 </table>
 <div class="content">
 <p >
-Dalam hal ini bertindak sebagai Pelaksana Pekerjaan Desain Rumah Hunian milik {{ $offer->project->customer->display_name_with_title }} di {{ strtoupper($offer->project->city?->name ?? '-') }}
+Dalam hal ini bertindak sebagai Pelaksana Pekerjaan {{ ($offer->project->project_name ?? '-') }} milik {{ $offer->project->customer->display_name_with_title }} di {{ strtoupper($offer->project->city?->name ?? '-') }}
  dan selanjutnya disebut sebagai <strong>Pihak Kedua</strong>.
 </p>
 

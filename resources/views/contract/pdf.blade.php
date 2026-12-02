@@ -172,7 +172,7 @@ selanjutnya disebut sebagai <strong>Pihak Pertama</strong>.
 </table>
 
 <p >
-Dalam hal ini bertindak sebagai Pelaksana Pekerjaan Desain Rumah Hunian,
+Dalam hal ini bertindak sebagai Pelaksana Pekerjaan {{ ($offer->project->project_name ?? '-') }},
 selanjutnya disebut sebagai <strong>Pihak Kedua</strong>.
 </p>
 
