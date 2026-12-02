@@ -221,7 +221,7 @@ Dalam hal ini bertindak sebagai Pelaksana Pekerjaan {{ ($offer->project->project
 Kedua belah pihak telah sepakat untuk mengadakan ikatan Kontrak PELAKSANAAN PEKERJAAN
 <strong>{{ strtoupper($offer->project->project_name ?? '-') }}</strong> yang terletak di
 {{ $offer->project->project_location ?? '.............' }}
-{{ $offer->project->subDistrict->name }}, {{ $offer->project->district->name }}, {{ $offer->project->city->name }}, {{ $offer->project->province->name }}.
+Kel. {{ $offer->project->subDistrict->name }}, Kec. {{ $offer->project->district->name }}, {{ $offer->project->city->name }}, {{ $offer->project->province->name }}.
 </p>
 
 
@@ -243,7 +243,7 @@ Tujuan kontrak ini adalah sebagai ikatan kesepakatan kedua belah pihak yang tert
 sebagai dasar dalam Pelaksanaan Pekerjaan {{ strtoupper($offer->project->project_name) }} 
 yang terletak di
 <strong>{{ $offer->project->project_location }}</strong>
-{{ $offer->project->subDistrict->name }}, {{ $offer->project->district->name }}, {{ $offer->project->city->name }}, {{ $offer->project->province->name }}.
+Kel. {{ $offer->project->subDistrict->name }}, Kec. {{ $offer->project->district->name }}, {{ $offer->project->city->name }}, {{ $offer->project->province->name }}.
 </p>
 </div>
 
