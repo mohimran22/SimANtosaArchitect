@@ -272,7 +272,7 @@ adalah sebagai berikut:
         permintaan Pihak Pertama.
     </li>
     <li >
-        Pelaksanaan Pembangunan Homestay harus sesuai dengan : desain, gambar, spesifikasi serta
+        Pelaksanaan Pembangunan {{ $offer->project->project_name }} harus sesuai dengan : desain, gambar, spesifikasi serta
         jangka waktu pelaksanaan yang telah disepakati oleh kedua belah pihak.
     </li>
 
