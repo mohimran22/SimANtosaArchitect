@@ -47,6 +47,23 @@ header.navbar .d-flex {
 .pv-nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.2);color:#fff;border:0;width:42px;height:42px;border-radius:50%;font-size:22px}
 .pv-prev{left:8px}.pv-next{right:8px}
 @media (hover:none){.pv-nav{display:none}}
+.spec-image-cell {
+    min-width: 200px;
+    vertical-align: middle;
+}
+
+.spec-image-cell .spec-remove-image {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.spec-image-cell .spec-preview {
+    object-fit: contain;
+    border-radius: 6px;
+}
 @media (max-width: 1200px){
     .mobile-header{ display:none !important; }
 

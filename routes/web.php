@@ -778,6 +778,8 @@ Route::get(
     '/projects/{project}/build-process-partial',
     [ProjectController::class, 'buildProcessPartial']
 )->name('projects.build-process.partial');
+Route::put('projects/{project}/target', [ProjectController::class, 'updateTarget'])
+    ->name('projects.target.update');
 Route::get('/projects/{project}/export-pdf', 
     [BuildWeeklyController::class, 'exportPdf'])
     ->name('projects.export-pdf');

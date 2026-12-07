@@ -24,8 +24,8 @@
 <div class="mt-4 mb-4" data-spek data-rows="{{ json_encode($rows) }}">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="fw-bold mb-0">Spesifikasi Teknis</h2>
-        <button type="button" class="btn btn-dark btn-sm spec-add">
-            + Tambah Spesifikasi
+        <button type="button" class="btn btn-dark btn-sm spec-add" data-bs-toggle="tooltip" title="Tambah Spesifikasi">
+            <i class="ti ti-plus"></i>
         </button>
     </div>
 
@@ -56,15 +56,35 @@
                 <input type="text" class="form-control" data-field="spesifikasi"
                        placeholder="Contoh: Lokal Banyuwangi" maxlength="255">
             </td>
-            <td>
-                <img class="spec-preview img-thumbnail d-none mb-2"
-                     style="max-height: 120px" alt="Preview ilustrasi">
-                <input type="file" class="form-control" data-field="image"
-                       accept="image/jpeg,image/png">
-                <label class="spec-remove-image small mt-1 d-none">
-                    <input type="checkbox" data-field="remove_image" value="1">
-                    Hapus gambar
-                </label>
+            <td class="spec-image-cell">
+                <div class="d-flex flex-column align-items-start gap-2">
+
+                    <img class="spec-preview img-thumbnail d-none"
+                        style="max-height: 120px; max-width: 220px;"
+                        alt="Preview ilustrasi">
+
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="file"
+                            class="d-none spec-image-input"
+                            data-field="image"
+                            accept="image/jpeg,image/png">
+
+                        <button type="button"
+                                class="btn btn-icon btn-sm btn-ghost-dark spec-upload-image"
+                                data-bs-toggle="tooltip"
+                                data-bs-placement="top"
+                                title="Upload gambar">
+                            <i class="ti ti-photo-plus"></i>
+                        </button>
+
+                        <label class="spec-remove-image small mb-0 d-none">
+                            <input type="checkbox"
+                                data-field="remove_image"
+                                value="1">
+                            Hapus gambar
+                        </label>
+                    </div>
+                </div>
             </td>
             <td>
                 <button type="button" class="btn btn-sm btn-danger spec-remove">−</button>
@@ -76,82 +96,103 @@
 @once
 @push('js')
 <script>
-    document.addEventListener('DOMContentLoaded', function () {
-        document.querySelectorAll('[data-spek]').forEach(initSpek);
 
-        function initSpek(wrapper) {
-            const body = wrapper.querySelector('.spec-body');
-            const template = wrapper.querySelector('.spec-template');
-            let specIndex = 0;
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-spek]').forEach(initSpek);
 
-            function renumber() {
-                body.querySelectorAll('.spec-no').forEach((cell, i) => {
-                    cell.textContent = i + 1;
-                });
-            }
+    function initSpek(wrapper) {
+        const body = wrapper.querySelector('.spec-body');
+        const template = wrapper.querySelector('.spec-template');
+        let specIndex = 0;
 
-            function showPreview(row, url) {
-                const preview = row.querySelector('.spec-preview');
-
-                if (url) {
-                    preview.src = url;
-                } else {
-                    preview.removeAttribute('src');
-                }
-
-                preview.classList.toggle('d-none', !url);
-            }
-
-            function addRow(data = {}) {
-                const row = template.content.firstElementChild.cloneNode(true);
-                const index = specIndex++;
-
-                row.querySelectorAll('[data-field]').forEach(input => {
-                    const field = input.dataset.field;
-                    input.name = `specs[${index}][${field}]`;
-
-                    if (input.type === 'checkbox') {
-                        input.checked = Boolean(data[field]);
-                    } else if (input.type !== 'file') {
-                        input.value = data[field] ?? '';
-                    }
-                });
-
-                if (data.image_url) {
-                    row.dataset.imageUrl = data.image_url;
-                    row.querySelector('.spec-remove-image').classList.remove('d-none');
-                    showPreview(row, data.image_url);
-                }
-
-                body.appendChild(row);
-                renumber();
-            }
-
-            wrapper.querySelector('.spec-add')
-                .addEventListener('click', () => addRow());
-
-            body.addEventListener('click', function (event) {
-                const button = event.target.closest('.spec-remove');
-                if (!button) return;
-
-                button.closest('.spec-row').remove();
-                renumber();
+        function renumber() {
+            body.querySelectorAll('.spec-no').forEach((cell, i) => {
+                cell.textContent = i + 1;
             });
-
-            body.addEventListener('change', function (event) {
-                const input = event.target;
-                if (input.type !== 'file') return;
-
-                const row = input.closest('.spec-row');
-                const file = input.files[0];
-
-                // batal pilih file: kembali ke gambar lama
-                showPreview(row, file ? URL.createObjectURL(file) : row.dataset.imageUrl);
-            });
-
-            JSON.parse(wrapper.dataset.rows).forEach(row => addRow(row));
         }
-    });
+
+        function showPreview(row, url) {
+            const preview = row.querySelector('.spec-preview');
+
+            if (url) {
+                preview.src = url;
+            } else {
+                preview.removeAttribute('src');
+            }
+
+            preview.classList.toggle('d-none', !url);
+        }
+
+        function addRow(data = {}) {
+            const row = template.content.firstElementChild.cloneNode(true);
+            const index = specIndex++;
+
+            row.querySelectorAll('[data-field]').forEach(input => {
+                const field = input.dataset.field;
+                input.name = `specs[${index}][${field}]`;
+
+                if (input.type === 'checkbox') {
+                    input.checked = Boolean(data[field]);
+                } else if (input.type !== 'file') {
+                    input.value = data[field] ?? '';
+                }
+            });
+
+            if (data.image_url) {
+                row.dataset.imageUrl = data.image_url;
+                row.querySelector('.spec-remove-image').classList.remove('d-none');
+                showPreview(row, data.image_url);
+            }
+
+            body.appendChild(row);
+            renumber();
+        }
+
+        wrapper.querySelector('.spec-add')
+            .addEventListener('click', () => addRow());
+
+        body.addEventListener('click', function (event) {
+            // Upload gambar
+            const uploadButton = event.target.closest('.spec-upload-image');
+
+            if (uploadButton) {
+                const row = uploadButton.closest('.spec-row');
+                row.querySelector('.spec-image-input').click();
+                return;
+            }
+
+            // Hapus baris
+            const button = event.target.closest('.spec-remove');
+
+            if (!button) return;
+
+            button.closest('.spec-row').remove();
+            renumber();
+        });
+
+        body.addEventListener('change', function (event) {
+            const input = event.target;
+            if (input.type !== 'file') return;
+
+            const row = input.closest('.spec-row');
+            const file = input.files[0];
+
+            // Preview gambar baru atau kembali ke gambar lama
+            showPreview(
+                row,
+                file ? URL.createObjectURL(file) : row.dataset.imageUrl
+            );
+
+            if (file) {
+                row.querySelector('.spec-remove-image')
+                    .classList.remove('d-none');
+            }
+        });
+
+        JSON.parse(wrapper.dataset.rows).forEach(row => addRow(row));
+    }
+});
+
 </script>
 @endpush
 @endonce

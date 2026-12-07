@@ -2,18 +2,30 @@
 
 @section('content')
 
-    <div class="page-header d-print-none mb-4">
-        <div class="container-xl">
-            <div class="row align-items-center">
-                <div class="col d-flex align-items-center">
-                    <a href="{{ route('projects.index') }}" class="btn btn-dark d-flex align-items-center">
-                        <i class="ti ti-arrow-left"></i>
-                    </a>      
-                        <h2 class="page-title mb-0">Tambah Proyek</h2> 
-                </div>
+<div class="page-header d-print-none mb-4">
+    <div class="container-xl">
+        <div class="row align-items-center">
+            <div class="col d-flex align-items-center">
+                <a href="{{ route('projects.index') }}" class="btn btn-dark d-flex align-items-center">
+                    <i class="ti ti-arrow-left"></i>
+                </a>
+                <h2 class="page-title mb-0">Tambah Proyek</h2>
             </div>
+
+            {{-- Tombol Atur Target (khusus Build) --}}
+            @if($project?->project_type == 3 && !($isContractor ?? false))
+                @can('ubah data proyek')
+                    <div class="col-auto ms-auto">
+                        <button type="button" class="btn btn-dark"
+                                data-bs-toggle="modal" data-bs-target="#modalAturTarget">
+                            <i class="ti ti-target me-1"></i> Atur Target
+                        </button>
+                    </div>
+                @endcan
+            @endif
         </div>
     </div>
+</div>
 
     <div class="page-body">
         <div class="container-xl">
@@ -624,7 +636,11 @@
                 </x-collapse-card>
             </div>
             @endif
-            
+            @if($project?->project_type == 3 && !$isContractor && $project->target)
+                @can('ubah data proyek')
+                    @include('projects.components.target-keuangan')
+                @endcan
+            @endif
 @unless($isContractor)
             @if(
                 ($project?->project_type == 1 && $activeStep >= 9)
@@ -795,6 +811,9 @@
             @endunless
         </div>
     </div>
+    @if($project?->project_type == 3 && !($isContractor ?? false))
+        @include('projects.components.modal-target')
+    @endif
 @endsection
 
 @push('js')

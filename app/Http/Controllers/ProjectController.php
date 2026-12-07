@@ -36,8 +36,10 @@ use App\Http\Controllers\Concerns\AuthorizesContractorProject;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Yajra\DataTables\Facades\DataTables;
-use DB;
 use Illuminate\Support\Facades\Storage;
+use App\Services\ProjectTargetService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ProjectController extends Controller
 {
@@ -1066,5 +1068,27 @@ public function buildProcessPartial(Project $project)
             )
         )
     );
+}
+
+public function updateTarget(Request $request, Project $project)
+{
+    abort_unless($project->project_type == 3, 403);
+    abort_unless(auth()->user()->can('ubah data proyek'), 403);
+
+    $data = $request->validate([
+        'targets.omset'  => 'required|integer|min:1',
+        'targets.profit' => 'required|integer|min:1|lte:targets.omset',
+    ]);
+
+    $omset  = (int) $data['targets']['omset'];
+    $profit = (int) $data['targets']['profit'];
+
+    $project->target()->updateOrCreate([], [
+        'omset'  => $omset,
+        'profit' => $profit,
+        'cost'   => $omset - $profit,
+    ]);
+
+    return back()->with('success', 'Target proyek berhasil disimpan.');
 }
 }
