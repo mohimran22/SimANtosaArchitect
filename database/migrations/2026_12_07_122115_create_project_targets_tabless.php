@@ -18,7 +18,6 @@ return new class extends Migration
             $t->bigInteger('cost')->default(0);
             $t->bigInteger('profit')->default(0);
             $t->timestamps();
-            $t->unique('project_id');
         });
     }
 
