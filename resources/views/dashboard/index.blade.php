@@ -355,7 +355,7 @@
                         <hr>
                         <div class="zh-subtitle">Pantau tahap proyek</div>
 
-                        <div class="zh-stage-wrap">
+                        <div class="zh-stage-wrap table-responsive">
                             <table class="table align-middle mb-0" id="stageTable">
                                 <thead>
                                     <tr>
