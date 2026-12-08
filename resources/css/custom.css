@@ -976,6 +976,11 @@ tr.row-uraian td.sticky-col{
 
     }
 }
+#kasTable td.dtfc-fixed-left,
+#kasTable th.dtfc-fixed-left,
+.dataTables_scrollFoot td.dtfc-fixed-left {
+    background-color: var(--tblr-bg-surface, #fff);
+}
 .uraian-row{
 position:relative;
 }
