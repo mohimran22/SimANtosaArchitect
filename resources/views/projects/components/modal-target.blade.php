@@ -1,7 +1,9 @@
 @php
-    $target  = $project->target;
-    $savedOm = (int) ($target->omset  ?? 0);
-    $savedPf = (int) ($target->profit ?? 0);
+    $target       = $project->target;
+    $nilaiKontrak = (int) $project->nilai_kontrak;
+    $savedOm      = (int) ($target->omset  ?? 0);
+    $savedPf      = (int) ($target->profit ?? 0);
+    $berubah      = $savedOm > 0 && $savedOm !== $nilaiKontrak;
 @endphp
 
 <style>
@@ -22,6 +24,7 @@
     .pt-sum .sub{font-size:12px;color:var(--muted);font-weight:600}
     .pt-sum.is-ok > div{border-color:var(--good)}
     .pt-err{display:none;margin-top:14px;background:#FDE8E0;color:var(--bad);font-weight:600;padding:10px 14px;border-radius:12px}
+    .pt-warn{margin-bottom:14px;background:#FFF8E1;color:#7A5B00;font-weight:600;padding:10px 14px;border-radius:12px;font-size:13px}
     .pt-btn{background:var(--brand);color:#fff;border:0;font-weight:700;padding:8px 18px;border-radius:999px;cursor:pointer}
     .pt-btn:hover{filter:brightness(1.1)}
     .pt-btn.ghost{background:var(--head);color:var(--ink);border:1px solid var(--line)}
@@ -35,7 +38,6 @@
               action="{{ route('projects.target.update', $project->id) }}">
             @csrf
             @method('PUT')
-            <input type="hidden" name="targets[omset]"  id="ptHOm" value="0">
             <input type="hidden" name="targets[profit]" id="ptHPf" value="0">
 
             <div class="modal-header">
@@ -45,11 +47,28 @@
 
             <div class="modal-body">
                 <div class="text-muted mb-3" style="font-size:13px">
-                    Isi profit, omset (100%) terhitung otomatis. Cost = Omset − Profit.
+                    Omset mengikuti nilai kontrak proyek. Isi profit, cost = Omset − Profit.
                     Target per minggu otomatis mengikuti gerak Kurva S.
                 </div>
 
+                @if($nilaiKontrak <= 0)
+                    <div class="pt-warn" style="background:#FDE8E0;color:var(--bad)">
+                        Nilai kontrak proyek belum ada, jadi target belum bisa diatur.
+                    </div>
+                @elseif($berubah)
+                    <div class="pt-warn">
+                        Nilai kontrak berubah dari Rp {{ number_format($savedOm, 0, ',', '.') }}
+                        menjadi Rp {{ number_format($nilaiKontrak, 0, ',', '.') }}.
+                        Periksa target profit lalu simpan ulang.
+                    </div>
+                @endif
+
                 <div class="pt-grid">
+                    <div style="grid-column:1/-1">
+                        <label>Omset (nilai kontrak)</label>
+                        <div class="pt-input"><span>Rp</span><input type="text" id="ptOm" readonly tabindex="-1"></div>
+                        <small class="pt-hint">Diambil dari nilai kontrak proyek</small>
+                    </div>
                     <div>
                         <label>Profit (%)</label>
                         <div class="pt-input"><input type="text" inputmode="decimal" id="ptPct" placeholder="0"><span>%</span></div>
@@ -58,12 +77,7 @@
                     <div>
                         <label>Profit (Rp)</label>
                         <div class="pt-input"><span>Rp</span><input type="text" inputmode="numeric" id="ptNom" placeholder="0"></div>
-                        <small class="pt-hint">Nominal profit proyek</small>
-                    </div>
-                    <div>
-                        <label>Omset (100%)</label>
-                        <div class="pt-input"><span>Rp</span><input type="text" id="ptOm" readonly tabindex="-1" placeholder="0"></div>
-                        <small class="pt-hint" id="ptOmHint">= 100% ÷ % profit × profit</small>
+                        <small class="pt-hint">Isi salah satu, yang lain menyesuaikan</small>
                     </div>
                 </div>
 
@@ -96,42 +110,44 @@
     const digits = s => parseInt((s || '').replace(/\D/g, ''), 10) || 0;
     const num    = s => { const v = parseFloat((s || '').replace(/[^0-9,]/g, '').replace(',', '.')); return isNaN(v) ? 0 : v; };
 
-    const S = {pct: 0, pn: 0, O: 0};
+    const O = {{ $nilaiKontrak }};          // omset = nilai kontrak (tetap)
+    const S = {pct: 0, pn: 0};
 
     const validasi = () => {
-        if (!(S.pct > 0 && S.pct <= 100)) return 'Persentase profit harus lebih dari 0 dan maksimal 100%.';
-        if (S.pn <= 0) return 'Isi nominal profit terlebih dahulu.';
-        if (S.O <= 0)  return 'Omset belum terhitung. Isi persentase dan nominal profit.';
+        if (O <= 0)    return 'Nilai kontrak proyek belum ada.';
+        if (S.pn <= 0) return 'Isi profit terlebih dahulu.';
+        if (S.pn > O)  return 'Profit tidak boleh lebih besar dari omset.';
         return '';
     };
 
     const recalc = () => {
-        $('ptOm').value = fmt(S.O);
-        $('ptOmHint').textContent = S.O ? '= 100% ÷ ' + fmtP(S.pct) + '% × ' + rp(S.pn) : '= 100% ÷ % profit × profit';
-        $('ptSumOm').textContent  = rp(S.O);
+        $('ptSumOm').textContent  = rp(O);
         $('ptSumPf').textContent  = rp(S.pn);
-        $('ptSumC').textContent   = rp(Math.max(0, S.O - S.pn));
-        $('ptSumPfP').textContent = S.O ? `(${fmtP(S.pct, 1)}%)` : '';
-        $('ptSumCP').textContent  = S.O ? `(${fmtP(100 - S.pct, 1)}%)` : '';
-        $('ptHOm').value = S.O;
+        $('ptSumC').textContent   = rp(Math.max(0, O - S.pn));
+        $('ptSumPfP').textContent = S.pn > 0 ? `(${fmtP(S.pct, 1)}%)` : '';
+        $('ptSumCP').textContent  = S.pn > 0 ? `(${fmtP(100 - S.pct, 1)}%)` : '';
         $('ptHPf').value = S.pn;
 
         const ok = validasi() === '';
-        $('ptSum').classList.toggle('is-ok', S.O > 0 && ok);
+        $('ptSum').classList.toggle('is-ok', ok);
         $('ptSimpan').disabled = !ok;
     };
 
-    $('ptNom').addEventListener('input', () => {
-        S.pn = digits($('ptNom').value);
-        $('ptNom').value = fmt(S.pn);
-        if (S.pct > 0) S.O = S.pn > 0 ? Math.round(S.pn / (S.pct / 100)) : 0;
-        recalc();
-    });
+    // ketik % -> Rp menyesuaikan
     $('ptPct').addEventListener('input', () => {
         $('ptPct').value = $('ptPct').value.replace(/[^0-9,]/g, '');
         S.pct = num($('ptPct').value);
-        if (S.pct > 0 && S.pn > 0) S.O = Math.round(S.pn / (S.pct / 100));
-        else S.O = 0;
+        S.pn  = O > 0 ? Math.round(O * S.pct / 100) : 0;
+        $('ptNom').value = fmt(S.pn);
+        recalc();
+    });
+
+    // ketik Rp -> % menyesuaikan
+    $('ptNom').addEventListener('input', () => {
+        S.pn = digits($('ptNom').value);
+        $('ptNom').value = fmt(S.pn);
+        S.pct = O > 0 ? S.pn / O * 100 : 0;
+        $('ptPct').value = S.pn > 0 ? fmtP(S.pct) : '';
         recalc();
     });
 
@@ -141,11 +157,11 @@
         if (pesan) { e.preventDefault(); $('ptErr').textContent = pesan; $('ptErr').style.display = 'block'; }
     });
 
-    // isi awal dari target tersimpan
-    S.O   = {{ $savedOm }};
+    // isi awal
+    $('ptOm').value = fmt(O);
     S.pn  = {{ $savedPf }};
-    S.pct = S.O ? Math.min(100, S.pn / S.O * 100) : 0;
-    $('ptPct').value = S.pct ? fmtP(S.pct) : '';
+    S.pct = O > 0 ? S.pn / O * 100 : 0;
+    $('ptPct').value = S.pn > 0 ? fmtP(S.pct) : '';
     $('ptNom').value = fmt(S.pn);
     recalc();
 })();

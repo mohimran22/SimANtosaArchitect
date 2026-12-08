@@ -59,7 +59,13 @@
             <div class="alert alert-secondary">Belum ada laporan mingguan, jadi realisasi belum terhitung.</div>
         @endif
 
-        {{-- Kurva kumulatif --}}
+        {{-- Grafik target vs realisasi --}}
+        <div class="pt-legend mb-2">
+            <div class="btn-group btn-group-sm" id="ptMode" role="group" aria-label="Mode grafik">
+                <button type="button" class="btn btn-dark" data-mode="kum">Kumulatif</button>
+                <button type="button" class="btn btn-outline-dark" data-mode="minggu">Per minggu</button>
+            </div>
+        </div>
         <div class="pt-legend" id="ptLegend"></div>
         <div style="height:360px;position:relative" class="mb-4"><canvas id="ptKurva"></canvas></div>
 
@@ -168,6 +174,13 @@
             </div>
         @endforeach
     </x-collapse-card>
+    @if($tg['kontrak_berubah'])
+        <div class="alert alert-warning">
+            Nilai kontrak sekarang Rp {{ number_format($tg['nilai_kontrak'], 0, ',', '.') }}, berbeda dengan omset
+            target yang tersimpan (Rp {{ number_format($tg['target']['omset'], 0, ',', '.') }}).
+            Buka <b>Atur Target</b> dan simpan ulang supaya angkanya sinkron.
+        </div>
+    @endif
 </div>
 
 @push('js')
@@ -178,28 +191,44 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const minggu = @json($tg['weeks']);
     const labels = minggu.map(w => w.label);
+
+    // mode kumulatif memakai *_kum, mode per minggu memakai nilai mingguannya
+    const KEY = {
+        kum:    {target: 'target_kum', real: 'real_kum', judul: 'Kumulatif (juta Rp)'},
+        minggu: {target: 'target',     real: 'real',     judul: 'Per minggu (juta Rp)'},
+    };
     const jt = (key, tipe) => minggu.map(w => w[key] ? w[key][tipe] / 1e6 : null);
 
     const warna = {omset: '#000000', cost: '#C2410C', profit: '#2563EB'};
     const nama  = {omset: 'Omset', cost: 'Cost', profit: 'Profit'};
-    const ds = [];
+    const tipeList = Object.keys(warna);
 
-    Object.keys(warna).forEach(t => {
+    // urutan dataset tetap: [Target Omset, Realisasi Omset, Target Cost, Realisasi Cost, Target Profit, Realisasi Profit]
+    const ds = [];
+    tipeList.forEach(t => {
         const sembunyi = t !== 'omset';   // cost & profit diaktifkan lewat chip
-        ds.push({label: 'Target ' + nama[t], data: jt('target_kum', t),
-                 borderColor: warna[t], backgroundColor: warna[t], borderDash: [5, 4],
-                 borderWidth: 2, tension: .3, pointRadius: 3, hidden: sembunyi});
-        ds.push({label: 'Realisasi ' + nama[t], data: jt('real_kum', t),
-                 borderColor: warna[t], backgroundColor: warna[t],
-                 borderWidth: 2.5, tension: .3, pointRadius: 3, spanGaps: false, hidden: sembunyi});
+
+        // Target = garis putus-putus, digambar di atas bar
+        ds.push({
+            type: 'line', label: 'Target ' + nama[t], data: jt(KEY.kum.target, t),
+            borderColor: warna[t], backgroundColor: warna[t], borderDash: [5, 4],
+            borderWidth: 2, tension: .3, pointRadius: 3, order: 1, hidden: sembunyi
+        });
+
+        // Realisasi = bar
+        ds.push({
+            type: 'bar', label: 'Realisasi ' + nama[t], data: jt(KEY.kum.real, t),
+            backgroundColor: warna[t] + 'D9', borderColor: warna[t], borderWidth: 1,
+            borderRadius: 4, maxBarThickness: 22, categoryPercentage: .8, barPercentage: .9,
+            order: 2, hidden: sembunyi
+        });
     });
 
     const chart = new Chart(el, {
-        type: 'line',
         data: {labels, datasets: ds},
         options: {
             responsive: true, maintainAspectRatio: false,
-            interaction: {mode: 'nearest', intersect: true},
+            interaction: {mode: 'index', intersect: false},
             plugins: {
                 legend: {display: false},
                 tooltip: {callbacks: {
@@ -214,12 +243,33 @@ document.addEventListener('DOMContentLoaded', function () {
                 }}
             },
             scales: {
-                y: {ticks: {callback: v => v + ' jt'}, title: {display: true, text: 'Kumulatif (juta Rp)'}}
+                x: {grid: {display: false}},
+                y: {ticks: {callback: v => v + ' jt'}, title: {display: true, text: KEY.kum.judul}}
             }
         }
     });
 
-    // Legenda kustom: chip tampil/sembunyi per garis
+    // Tombol mode: Kumulatif / Per minggu
+    document.querySelectorAll('#ptMode button').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const k = KEY[btn.dataset.mode];
+
+            tipeList.forEach((t, i) => {
+                chart.data.datasets[i * 2].data     = jt(k.target, t);
+                chart.data.datasets[i * 2 + 1].data = jt(k.real, t);
+            });
+            chart.options.scales.y.title.text = k.judul;
+            chart.update();
+
+            document.querySelectorAll('#ptMode button').forEach(b => {
+                const on = b === btn;
+                b.classList.toggle('btn-dark', on);
+                b.classList.toggle('btn-outline-dark', !on);
+            });
+        });
+    });
+
+    // Legenda kustom: chip tampil/sembunyi per data
     const wrap = document.getElementById('ptLegend');
     chart.data.datasets.forEach((d, i) => {
         const b = document.createElement('button');

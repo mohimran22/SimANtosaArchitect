@@ -89,6 +89,8 @@ class ProjectTargetService
             'target' => $target ? $total : null,
             'weeks'  => $weeks,
             'posisi' => $posisi,
+            'nilai_kontrak'   => $project->nilai_kontrak,
+            'kontrak_berubah' => $target && (int) $target->omset !== (int) $project->nilai_kontrak,
         ];
     }
 

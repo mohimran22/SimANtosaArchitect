@@ -209,8 +209,11 @@ class Project extends Model
             'project_id'
         );
     }
-public function target()       { return $this->hasOne(ProjectTarget::class); }
-
+public function target() { return $this->hasOne(ProjectTarget::class); }
+public function getNilaiKontrakAttribute(): int
+{
+    return (int) ($this->offer?->total_akhir ?? 0);
+}
     public function getCurrentLevelAttribute()
     {
         return $this->levels()

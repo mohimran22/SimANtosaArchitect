@@ -1075,12 +1075,16 @@ public function updateTarget(Request $request, Project $project)
     abort_unless($project->project_type == 3, 403);
     abort_unless(auth()->user()->can('ubah data proyek'), 403);
 
+    $omset = $project->nilai_kontrak;
+
+    if ($omset <= 0) {
+        return back()->withErrors(['target' => 'Nilai kontrak proyek belum ada, target belum bisa diatur.']);
+    }
+
     $data = $request->validate([
-        'targets.omset'  => 'required|integer|min:1',
-        'targets.profit' => 'required|integer|min:1|lte:targets.omset',
+        'targets.profit' => ['required', 'integer', 'min:1', 'max:' . $omset],
     ]);
 
-    $omset  = (int) $data['targets']['omset'];
     $profit = (int) $data['targets']['profit'];
 
     $project->target()->updateOrCreate([], [
