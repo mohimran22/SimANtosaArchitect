@@ -174,7 +174,6 @@ public function index()
 
         $topBuildProjects = $buildProjects
             ->sortByDesc('progress')
-            ->take(5)
             ->values();
         $employee = auth()->user()->employee;
 

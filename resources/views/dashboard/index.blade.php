@@ -417,9 +417,9 @@
                         </div>
                         <hr>
                         <h6 class="mb-3">
-                            🏗 Progress Tertinggi
+                            🏗 Progress Proyek Build
                         </h6>
-
+                        <div style="max-height: 420px; overflow-y: auto;" class="pe-2">
                         @foreach($topBuildProjects as $project)
 
                             <div class="mb-3">
@@ -447,7 +447,7 @@
                             </div>
 
                         @endforeach
-
+                        </div>
                     </div>
 
                 </div>
