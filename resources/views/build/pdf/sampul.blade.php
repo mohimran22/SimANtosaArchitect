@@ -2,9 +2,9 @@
     <img src="{{ $coverPath }}" style="width:210mm; height:297mm;">
 </div>
 
-{{-- kotak minggu, pojok kiri bawah --}}
-<div style="position:absolute; right:12mm; top:263mm; width:22mm; height:22mm;
-            background-color:#ffffff; border:0.6mm solid #000000;
-            text-align:center;">
-    <div style="font-size:26pt; font-weight:bold; line-height:22mm;">{{ $weekNo ?? '-' }}</div>
+{{-- tulisan "Minggu Ke - N" di bawah judul --}}
+<div style="position:absolute; left:14mm; top:60mm; width:48mm;
+            font-family:sans-serif; font-size:16pt; font-weight:bold;
+            color:#1a1a1a; background-color:#ffffff; padding:1.5mm 3mm;">
+    Minggu Ke - {{ $weekNo ?? '-' }}
 </div>
