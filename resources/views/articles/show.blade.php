@@ -83,7 +83,21 @@
                     · {{ $article->categories->pluck('name')->implode(', ') }}
                 @endif
             </div>
-
+            <div class="d-lg-none mb-4">
+                <div class="fw-semibold mb-2" style="color:#2f8fb5">Share</div>
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach($shares as [$label, $icon, $href])
+                        <a href="{{ $href }}" target="_blank" rel="noopener noreferrer"
+                        class="share-btn" aria-label="Bagikan ke {{ $label }}" title="{{ $label }}">
+                            <i class="ti {{ $icon }}"></i>
+                        </a>
+                    @endforeach
+                    <button type="button" class="share-btn" data-url="{{ $url }}" onclick="copyLink(this)"
+                            aria-label="Salin link" title="Salin link">
+                        <i class="ti ti-link"></i>
+                    </button>
+                </div>
+            </div>
             {{-- Konten sudah disanitasi (mews/purifier) saat disimpan --}}
             <div class="article-content">
                 {!! $article->renderedContent() !!}
@@ -113,7 +127,7 @@
             @endif
 
             {{-- Share (mobile: di bawah artikel) --}}
-            <div class="d-lg-none border-top mt-4 pt-3">
+            {{-- <div class="d-lg-none border-top mt-4 pt-3">
                 <div class="fw-semibold mb-2" style="color:#2f8fb5">Share</div>
                 <div class="d-flex flex-wrap gap-2">
                     @foreach($shares as [$label, $icon, $href])
@@ -127,7 +141,7 @@
                         <i class="ti ti-link"></i>
                     </button>
                 </div>
-            </div>
+            </div> --}}
         </div>
     </div>
 </article>
