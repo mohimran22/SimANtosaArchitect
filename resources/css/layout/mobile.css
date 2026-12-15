@@ -49,6 +49,11 @@
         display:none;
     }
 
+            .page-header .btn.btn-atur-target {
+            display: inline-flex !important;
+            align-items: center;
+        }
+
     .page-body{
         margin-top:0 !important;
         padding-top:8px !important;
