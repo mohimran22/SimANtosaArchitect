@@ -5,10 +5,10 @@
     <div class="container-xl">
         <div class="row align-items-center">
             <div class="col d-flex align-items-center">
-                <a href="{{ route('journals.index') }}" class="btn btn-dark d-flex align-items-center">
+                <a href="{{ $backUrl ?? route('journals.index') }}" class="btn btn-dark d-flex align-items-center">
                     <i class="ti ti-arrow-left"></i>
-                </a>      
-                    <h2 class="page-title mb-0">Jurnal</h2> 
+                </a>
+                <h2 class="page-title mb-0">Jurnal</h2>
             </div>
         </div>
     </div>

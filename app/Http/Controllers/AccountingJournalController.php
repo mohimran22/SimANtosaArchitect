@@ -241,15 +241,21 @@ public function checkPeriod(Request $request)
     ]);
 }
 
-public function show(AccountingJournal $journal)
+public function show(Request $request, AccountingJournal $journal)
 {
     if ($journal->license_id !== config('app.license_id')) {
         abort(403);
     }
 
     $journal->load(['details.account', 'creator']);
+    $backUrl = route('journals.index');
 
-    return view('journals.show', compact('journal'));
+    // Kalau datang dari Buku Besar, kembali ke sana (hanya URL domain sendiri)
+    $back = $request->query('back');
+    if ($back && parse_url($back, PHP_URL_HOST) === $request->getHost()) {
+        $backUrl = $back;
+    }
+    return view('journals.show', compact('journal', 'backUrl'));
 }
 
 public function edit(AccountingJournal $journal)
