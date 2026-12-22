@@ -118,6 +118,8 @@ public function scopeLoyalty($query, $level)
         'worker_id',
         'notes',
         'salary',
+        'salary_rate',
+        'overtime_rate',
     ];
 
 }

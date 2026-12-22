@@ -594,6 +594,9 @@
     </div>
     @endunless
     <div id="daily-reports">
+        @include('projects.partials.daily_workers')
+    </div>
+    <div id="daily-reports">
         @include('projects.partials.daily_reports')
     </div>
     <div id="details-daily-reports">

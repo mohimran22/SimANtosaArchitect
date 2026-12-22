@@ -60,6 +60,7 @@ use App\Http\Controllers\LayananController;
 use App\Http\Controllers\LandController;
 use App\Http\Controllers\TrafficController;
 use App\Http\Controllers\MarketingChannelController;
+use App\Http\Controllers\BuildAttendanceController;
 
 $homeDomain = config('app.home_domain');
 $simDomain  = config('app.sim_domain');
@@ -754,6 +755,10 @@ Route::delete('/daily/documentation/{id}',
     [BuildDailyController::class, 'deleteDocumentation']);
 Route::delete('/reports/{id}', [BuildDailyController::class, 'destroy']);
 Route::get('/reports/next-date/{project}', [BuildDailyController::class,'nextDate']);
+Route::post('/projects/{project}/workers', [BuildAttendanceController::class, 'assign'])
+    ->name('build.workers.assign');
+Route::post('/projects/{project}/attendance', [BuildAttendanceController::class, 'store'])
+    ->name('build.attendance.store');
 Route::get('/projects/{project}/invoice-panel',
 [ProjectController::class,'invoicePanel'])
 ->name('projects.invoice.panel');

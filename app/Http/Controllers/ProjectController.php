@@ -21,7 +21,6 @@ use App\Models\ProjectTask;
 use App\Models\JobCategory;
 use App\Models\RabProcess;
 use App\Models\RabProcessCategory;
-use App\Models\BuildDailyReport;
 use App\Models\BuildProcessItem;
 use App\Models\BuildPlans;
 use App\Models\RabProcessItem;
@@ -318,6 +317,10 @@ public function create(Request $request)
     if ($projectType == 3 && $activeStep >= 8 && $project && ! $isContractor) {
         $viewData = array_merge($viewData, $this->resolveBuildPlanData($project));
     }
+    // absensi tukang: workers, allWorkers, absensi, terakhir, tgl
+    if ($projectType == 3 && $activeStep >= 8 && $project) {
+        $viewData = array_merge($viewData, BuildAttendanceController::viewData($project));
+    }
     $viewData['isContractor'] = $isContractor;
 
     return view('projects.create', array_merge(
@@ -497,7 +500,6 @@ private function resolveBuildData($project): array
     $weeklyReports = WeeklyReport::where('project_id', $project->id)
         ->get()
         ->keyBy('minggu');
-
     return compact(
         'weeks',
         'usedDates',
@@ -869,7 +871,7 @@ private function formData($project = null, int $activeStep = 1, ?int $projectTyp
 
 public function loadTambahan(BuildProcessItem $item)
 {
-        abort_if($this->isContractor(), 403);
+    abort_if($this->isContractor(), 403);
     $item->load([
         'tambahan.weeklyProgresses'
     ]);
