@@ -6,16 +6,31 @@
 <style>
     body { font-family: sans-serif; font-size: 11px; }
     table { width: 100%; border-collapse: collapse; }
-    th, td { border: 1px solid #333; padding: 5px; }
+    th, td { border: 1px solid #000; padding: 5px; }
+    thead th { background: #eee; }
     .angka { text-align: right; }
 </style>
+
+@php $grand = 0; @endphp
+
 <table>
     <thead>
-        <tr><th colspan="8"><strong>Absensi Tukang - {{ $project->project_name }}</strong></th></tr>
-        <tr><th colspan="8">Tanggal: {{ \Carbon\Carbon::parse($tgl)->translatedFormat('d F Y') }}</th></tr>
+        <tr><th colspan="8">Absensi Tukang - {{ $project->project_name }}</th></tr>
         <tr>
-            <th>No</th><th>Nama Tukang</th><th>Kategori</th><th>Jam</th><th>Upah/jam</th>
-            <th>Lembur (jam)</th><th>Lembur/jam</th><th>Total</th>
+            <th colspan="8">
+                Periode: {{ \Carbon\Carbon::parse($dari)->format('d/m/Y') }}
+                s.d. {{ \Carbon\Carbon::parse($sampai)->format('d/m/Y') }}
+            </th>
+        </tr>
+        <tr>
+            <th>Tanggal</th>
+            <th>Nama Tukang</th>
+            <th>Kategori</th>
+            <th>Hari</th>
+            <th>Upah/hari</th>
+            <th>Lembur (jam)</th>
+            <th>Lembur/jam</th>
+            <th>Total</th>
         </tr>
     </thead>
     <tbody>
@@ -26,19 +41,19 @@
                 $grand += $total;
             @endphp
             <tr>
-                <td>{{ $loop->iteration }}</td>
+                <td>{{ \Carbon\Carbon::parse($a->tanggal)->format('d/m/Y') }}</td>
                 <td>{{ $a->worker->user->fullname }}</td>
                 <td>{{ ucfirst($a->kategori) }}</td>
-                <td class="angka">{{ (float) $normal }}</td>
-                <td class="angka">{{ $uang($a->upah_jam) }}</td>
+                <td class="angka">{{ $normal / 8 }}</td>
+                <td class="angka">Rp {{ number_format($a->upah_jam * 8, 0, ',', '.') }}</td>
                 <td class="angka">{{ (float) $a->jam_lembur }}</td>
-                <td class="angka">{{ $uang($a->upah_lembur) }}</td>
-                <td class="angka">{{ $uang($total) }}</td>
+                <td class="angka">Rp {{ number_format($a->upah_lembur, 0, ',', '.') }}</td>
+                <td class="angka">Rp {{ number_format($total, 0, ',', '.') }}</td>
             </tr>
         @endforeach
         <tr>
-            <td colspan="7"><strong>Total</strong></td>
-            <td class="angka"><strong>{{ $uang($grand) }}</strong></td>
+            <th colspan="7" class="angka">Total</th>
+            <th class="angka">Rp {{ number_format($grand, 0, ',', '.') }}</th>
         </tr>
     </tbody>
 </table>

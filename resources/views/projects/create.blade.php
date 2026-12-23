@@ -1596,4 +1596,48 @@ document.addEventListener('DOMContentLoaded', function () {
 
     });
 </script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const projectId = new URLSearchParams(location.search).get('project_id') || '';
+    const key = 'posisi:' + location.pathname + ':' + projectId;
+    const cards = () => [...document.querySelectorAll('.collapse-card-body')];
+    const details = () => [...document.querySelectorAll('.collapse-card-body details')];
+
+    history.scrollRestoration = 'manual';
+
+    const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+
+    if (saved) {
+        // buka lagi card yang sebelumnya terbuka
+        saved.open.forEach(id => {
+            document.getElementById(id)?.classList.remove('d-none');
+            document.querySelector(`.btn-toggle-card[data-target="#${id}"] i`)
+                ?.classList.replace('ti-chevron-down', 'ti-chevron-up');
+        });
+        details().forEach((d, i) => d.open = saved.details[i] ?? d.open);
+
+        // kembali ke posisi terakhir, setelah halaman selesai dimuat
+        window.addEventListener('load', () => setTimeout(() => {
+            const card = document.getElementById(saved.card)?.closest('.card');
+            if (card) {
+                window.scrollBy({ top: card.getBoundingClientRect().top - saved.top, behavior: 'instant' });
+            }
+        }, 100));
+    }
+
+    window.addEventListener('pagehide', () => {
+        // card yang sedang dilihat user
+        const aktif = cards()
+            .filter(b => b.closest('.card').getBoundingClientRect().top < innerHeight / 2)
+            .pop();
+
+        sessionStorage.setItem(key, JSON.stringify({
+            open: cards().filter(b => !b.classList.contains('d-none')).map(b => b.id),
+            details: details().map(d => d.open),
+            card: aktif?.id,
+            top: aktif?.closest('.card').getBoundingClientRect().top,
+        }));
+    });
+});
+</script>
 @endpush

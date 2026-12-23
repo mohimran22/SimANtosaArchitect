@@ -593,7 +593,7 @@
         @include('projects.partials.justek')
     </div>
     @endunless
-    <div id="daily-reports">
+    <div id="daily-workers">
         @include('projects.partials.daily_workers')
     </div>
     <div id="daily-reports">

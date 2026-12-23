@@ -65,14 +65,14 @@
             <div class="table-responsive mb-3">
                 <table class="table table-bordered align-middle">
                     <thead>
-                        <tr><th>Nama Tukang</th><th>Kategori</th><th>Upah per jam</th><th>Upah lembur per jam</th><th></th></tr>
+                        <tr><th>Nama Tukang</th><th>Kategori</th><th>Upah</th><th>Upah lembur per jam</th><th></th></tr>
                     </thead>
                     <tbody>
                         @foreach($tersimpan as $s)
                             <tr>
                                 <td>{{ $allWorkers->firstWhere('id', $s->worker_id)?->user->fullname }}</td>
                                 <td>{{ ucfirst($s->kategori) }}</td>
-                                <td>Rp {{ number_format($s->upah_jam, 0, ',', '.') }}</td>
+                                <td>Rp {{ number_format($s->upah_jam * 8, 0, ',', '.') }} / hari</td>
                                 <td>Rp {{ number_format($s->upah_lembur, 0, ',', '.') }}</td>
                                 <td>
                                     <form action="{{ route('build.workers.assign', $project->id) }}" method="POST"
@@ -101,7 +101,7 @@
                         <tr>
                             <th style="width:32%">Nama Tukang</th>
                             <th style="width:18%">Kategori</th>
-                            <th>Upah per jam</th>
+                            <th>Upah</th>
                             <th>Upah lembur per jam</th>
                             <th></th>
                         </tr>
@@ -109,7 +109,7 @@
                     <tbody id="settingBody"></tbody>
                 </table>
             </div>
-            <button type="submit" class="btn btn-dark"
+            <button type="submit" class="btn btn-dark mt-4"
                 onclick="return confirm('Setting yang disimpan tidak bisa diedit. Lanjutkan?')">Simpan setting tukang</button>
             </div>
         </form>
@@ -123,8 +123,10 @@
                         @foreach($allWorkers->whereNotIn('id', $tersimpan->keys()) as $worker)
                             {{-- upah per jam awal = upah harian / 8 --}}
                             <option value="{{ $worker->id }}"
-                                data-tukang="{{ $worker->salary ? round($worker->salary / 8) : '' }}"
-                                data-peladen="{{ $worker->salary_peladen ? round($worker->salary_peladen / 8) : '' }}"
+                                {{-- data-tukang="{{ $worker->salary ? round($worker->salary / 8) : '' }}"
+                                data-peladen="{{ $worker->salary_peladen ? round($worker->salary_peladen / 8) : '' }}" --}}
+                                data-tukang="{{ $worker->salary }}"
+                                data-peladen="{{ $worker->salary_peladen }}"
                                 data-lembur="{{ (float) $worker->overtime_rate }}"
                                 data-foto="{{ $worker->user->photo ? asset('storage/' . $worker->user->photo) : '' }}">{{ $worker->user->fullname }}</option>
                         @endforeach
@@ -136,7 +138,12 @@
                         <option value="peladen">Peladen</option>
                     </select>
                 </td>
-                <td><input type="number" name="setting[__i__][upah_jam]" class="form-control upah-jam" min="0" step="any" required></td>
+                <td>
+                    <div class="input-group">
+                        <input type="number" name="setting[__i__][upah_jam]" class="form-control upah-jam" min="0" step="any" required>
+                        <span class="input-group-text">/ hari</span>
+                    </div>
+                </td>
                 <td><input type="number" name="setting[__i__][upah_lembur]" class="form-control upah-lembur" min="0" step="any" required></td>
                 <td><button type="button" class="btn btn-danger btn-sm hapus">×</button></td>
             </tr>
@@ -153,13 +160,13 @@
     </div>
 
     @if($absensi->isNotEmpty())
-        <div class="alert alert-secondary">Absensi tanggal ini sudah disimpan dan dikunci.</div>
+        <div class="alert alert-secondary">Absensi tanggal ini sudah disimpan. Gunakan Edit atau Hapus untuk koreksi.</div>
         <div class="table-responsive">
             <table class="table table-bordered align-middle">
                 <thead>
                     <tr>
-                        <th>Nama Tukang</th><th>Kategori</th><th>Jam</th><th>Upah/jam</th>
-                        <th>Lembur (jam)</th><th>Lembur/jam</th><th>Total</th>
+                        <th>Nama Tukang</th><th>Kategori</th><th>Hari</th><th>Upah/hari</th>
+                        <th>Lembur (jam)</th><th>Lembur/jam</th><th>Total</th><th>Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -173,21 +180,59 @@
                         <tr>
                             <td>{{ $a->worker->user->fullname }}</td>
                             <td>{{ ucfirst($a->kategori) }}</td>
-                            <td>{{ (float) $normal }}</td>
-                            <td>Rp {{ number_format($a->upah_jam, 0, ',', '.') }}</td>
-                            <td>{{ (float) $a->jam_lembur }}</td>
+                            <td>
+                                <span class="lihat">{{ $normal / 8 }}</span>
+                                <select name="jam" form="edit-{{ $a->id }}" class="form-select ubah d-none" style="width:110px">
+                                    <option value="0" @selected($normal == 0)>-</option>
+                                    <option value="8" @selected($normal == 8)>1 hari</option>
+                                    <option value="4" @selected($normal == 4)>½ hari</option>
+                                </select>
+                            </td>
+                            <td>Rp {{ number_format($a->upah_jam * 8, 0, ',', '.') }}</td>
+                            <td>
+                                <span class="lihat">{{ (float) $a->jam_lembur }}</span>
+                                <input type="number" name="lembur" form="edit-{{ $a->id }}" value="{{ (float) $a->jam_lembur }}"
+                                    class="form-control ubah d-none" style="width:90px" min="0" max="8" step="0.5" required>
+                            </td>
                             <td>Rp {{ number_format($a->upah_lembur, 0, ',', '.') }}</td>
                             <td>Rp {{ number_format($total, 0, ',', '.') }}</td>
+                            <td class="text-nowrap">
+                                <form id="edit-{{ $a->id }}" method="POST"
+                                    action="{{ route('build.attendance.update', [$project->id, $a->id]) }}">
+                                    @csrf
+                                    @method('PUT')
+                                </form>
+
+                                <button type="button" class="btn btn-outline-dark btn-sm lihat" data-edit title="Edit" aria-label="Edit">
+                                    <i class="ti ti-pencil"></i>
+                                </button>
+                                <button type="submit" form="edit-{{ $a->id }}" class="btn btn-dark btn-sm ubah d-none" title="Simpan" aria-label="Simpan">
+                                    <i class="ti ti-check"></i>
+                                </button>
+                                <button type="reset" form="edit-{{ $a->id }}" class="btn btn-outline-secondary btn-sm ubah d-none" data-batal title="Batal" aria-label="Batal">
+                                    <i class="ti ti-x"></i>
+                                </button>
+
+                                <form method="POST" class="d-inline lihat"
+                                    action="{{ route('build.attendance.destroy', [$project->id, $a->id]) }}"
+                                    onsubmit="return confirm('Hapus absensi tukang ini?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-outline-danger btn-sm" title="Hapus" aria-label="Hapus">
+                                        <i class="ti ti-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
                         </tr>
                     @endforeach
                 </tbody>
                 <tfoot>
-                    <tr><th colspan="6">Total</th><th>Rp {{ number_format($grand, 0, ',', '.') }}</th></tr>
+                    <tr><th colspan="6">Total</th><th>Rp {{ number_format($grand, 0, ',', '.') }}</th><th></th></tr>
                 </tfoot>
             </table>
         </div>
         @if($buktiFiles->isNotEmpty())
-            <div class="fw-bold mb-1">Bukti kehadiran</div>
+            <div class="fw-bold mb-1 mt-4">Bukti kehadiran</div>
             <ul>
                 @foreach($buktiFiles as $f)
                     <li><a href="{{ asset('storage/'.$f->path) }}" target="_blank" rel="noopener">{{ $f->nama_asli }}</a></li>
@@ -225,11 +270,13 @@
                             @if($sibuk) <small class="text-danger d-block">Sudah diabsen di proyek lain</small> @endif
                         </label>
                         <span style="width:80px">{{ $s->kategori ? ucfirst($s->kategori) : '-' }}</span>
-                        <div class="input-group" style="width:130px">
-                            <input type="number" step="0.5" min="0" max="8" class="form-control jam"
-                                name="absen[{{ $worker->id }}][jam]" value="{{ old("absen.$worker->id.jam") }}" @disabled($sibuk)>
-                            <span class="input-group-text">jam</span>
-                        </div>
+                        @php $isiJam = old("absen.$worker->id.jam"); @endphp
+                        <select class="form-select jam" style="width:130px"
+                            name="absen[{{ $worker->id }}][jam]" @disabled($sibuk)>
+                            <option value="">-</option>
+                            <option value="8" @selected($isiJam == 8)>1 hari</option>
+                            <option value="4" @selected($isiJam == 4)>½ hari</option>
+                        </select>
                         <div class="input-group" style="width:170px">
                             <span class="input-group-text">Lembur</span>
                             <input type="number" step="0.5" min="0" max="8" class="form-control lembur"
@@ -308,13 +355,13 @@
                 <div class="fw-bold mb-1">Rekap per tukang</div>
                 <div class="table-responsive mb-3">
                     <table class="table table-bordered align-middle">
-                        <thead><tr><th>Nama Tukang</th><th>Hari hadir</th><th>Jam</th><th>Lembur (jam)</th><th>Total upah</th></tr></thead>
+                        <thead><tr><th>Nama Tukang</th><th>Hari hadir</th><th>Hari Kerja</th><th>Lembur (jam)</th><th>Total upah</th></tr></thead>
                         <tbody>
                             @foreach($riwayat->groupBy('worker_id') as $baris)
                                 <tr>
                                     <td>{{ $baris->first()->worker->user->fullname }}</td>
                                     <td>{{ $baris->count() }}</td>
-                                    <td>{{ $baris->sum('jam_kerja') - $baris->sum('jam_lembur') }}</td>
+                                    <td>{{ ($baris->sum('jam_kerja') - $baris->sum('jam_lembur')) / 8 }}</td>
                                     <td>{{ (float) $baris->sum('jam_lembur') }}</td>
                                     <td>Rp {{ number_format($baris->sum($total), 0, ',', '.') }}</td>
                                 </tr>
@@ -329,14 +376,14 @@
                 <div class="fw-bold mb-1">Detail harian</div>
                 <div class="table-responsive" style="max-height:420px">
                     <table class="table table-bordered align-middle">
-                        <thead><tr><th>Tanggal</th><th>Nama Tukang</th><th>Kategori</th><th>Jam</th><th>Lembur (jam)</th><th>Total</th></tr></thead>
+                        <thead><tr><th>Tanggal</th><th>Nama Tukang</th><th>Kategori</th><th>Hari</th><th>Lembur (jam)</th><th>Total</th></tr></thead>
                         <tbody>
                             @foreach($riwayat as $a)
                                 <tr>
                                     <td>{{ \Carbon\Carbon::parse($a->tanggal)->format('d/m/Y') }}</td>
                                     <td>{{ $a->worker->user->fullname }}</td>
                                     <td>{{ ucfirst($a->kategori) }}</td>
-                                    <td>{{ $a->jam_kerja - $a->jam_lembur }}</td>
+                                    <td>{{ ($a->jam_kerja - $a->jam_lembur) / 8 }}</td>
                                     <td>{{ (float) $a->jam_lembur }}</td>
                                     <td>Rp {{ number_format($total($a), 0, ',', '.') }}</td>
                                 </tr>
@@ -352,6 +399,14 @@
 @push('js')
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-edit], [data-batal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const row = btn.closest('tr');
+            const edit = btn.hasAttribute('data-edit');
+            row.querySelectorAll('.lihat').forEach(x => x.classList.toggle('d-none', edit));
+            row.querySelectorAll('.ubah').forEach(x => x.classList.toggle('d-none', !edit));
+        });
+    });
     document.getElementById('tglAbsen').addEventListener('change', e => {
         const url = new URL(location.href);
         url.searchParams.set('tgl', e.target.value);

@@ -6,10 +6,9 @@ use App\Http\Controllers\Concerns\AuthorizesContractorProject;
 use App\Models\BuildAttendance;
 use App\Models\Project;
 use App\Models\Worker;
-use Illuminate\Contracts\View\View;
-use Maatwebsite\Excel\Concerns\FromView;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
-use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Mpdf\Mpdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -130,7 +129,7 @@ class BuildAttendanceController extends Controller
 
                 $data = [
                     'kategori'    => $row['kategori'],
-                    'upah_jam'    => $row['upah_jam'],
+                    'upah_jam'    => $row['upah_jam'] / 8, // form mengirim upah harian
                     'upah_lembur' => $row['upah_lembur'],
                     'updated_at'  => now(),
                 ];
@@ -157,7 +156,7 @@ class BuildAttendanceController extends Controller
 
         $request->validate([
             'tanggal'        => 'required|date|before_or_equal:today',
-            'absen.*.jam'    => 'nullable|numeric|min:0|max:8',
+            'absen.*.jam' => 'nullable|in:4,8',
             'absen.*.lembur' => 'nullable|numeric|min:0|max:8',
             'bukti'          => 'nullable|array|max:10',
             'bukti.*'        => 'file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
@@ -191,7 +190,7 @@ class BuildAttendanceController extends Controller
 
         foreach ($hadir as $workerId => $data) {
             $nama = Worker::findOrFail($workerId)->user->fullname;
-            $jam = (float) ($data['jam'] ?? 8);
+            $jam = (float) ($data['jam'] ?? 0);
 
             if (in_array($workerId, $diProyekLain)) {
                 return back()->withInput()->withErrors("{$nama} sudah diabsen di proyek lain pada tanggal ini.");
@@ -207,7 +206,7 @@ class BuildAttendanceController extends Controller
         DB::transaction(function () use ($request, $hadir, $settings, $project, $tgl) {
             foreach ($hadir as $workerId => $data) {
                 $s = $settings[$workerId];
-                $jam = (float) ($data['jam'] ?? 8);
+                $jam = (float) ($data['jam'] ?? 0);
                 $lembur = (float) ($data['lembur'] ?? 0);
 
                 BuildAttendance::create([
@@ -237,6 +236,41 @@ class BuildAttendanceController extends Controller
 
         return back()->with('success', 'Absensi disimpan dan dikunci.');
     }
+    public function update(Request $request, Project $project, BuildAttendance $attendance)
+{
+    $this->cekAkses($project);
+    abort_unless($attendance->project_id == $project->id, 404);
+
+    $data = $request->validate([
+        'jam'       => 'required|numeric|in:0,4,8',
+        'lembur' => 'required|numeric|min:0|max:8',
+    ]);
+
+    $jam = (float) $data['jam'];
+    $lembur = (float) $data['lembur'];
+
+    if ($jam + $lembur <= 0) {
+        return back()->withErrors('Jam kerja tidak boleh kosong. Pakai tombol Hapus kalau tukang tidak hadir.');
+    }
+
+    $attendance->update([
+        'jam_kerja'  => $jam + $lembur,
+        'porsi'      => $jam / 8,
+        'jam_lembur' => $lembur,
+    ]);
+
+    return back()->with('success', 'Absensi diperbarui.');
+}
+
+public function destroy(Project $project, BuildAttendance $attendance)
+{
+    $this->cekAkses($project);
+    abort_unless($attendance->project_id == $project->id, 404);
+
+    $attendance->delete();
+
+    return back()->with('success', 'Absensi dihapus.');
+}
 
     public function export(Request $request, Project $project)
     {
@@ -255,14 +289,47 @@ class BuildAttendanceController extends Controller
         $nama = "absensi-tukang-{$dari}_{$sampai}.{$request->format}";
 
         if ($request->format === 'xlsx') {
-            return Excel::download(new class($data) implements FromView, ShouldAutoSize {
-                public function __construct(private array $data) {}
+            $spreadsheet = new Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
+            $sheet->setTitle('Absensi Tukang');
 
-                public function view(): View
-                {
-                    return view('build.absensi', $this->data + ['excel' => true]);
-                }
-            }, $nama);
+            $sheet->fromArray([
+                'Tanggal', 'Nama Tukang', 'Kategori', 'Jam', 'Upah/jam',
+                'Lembur (jam)', 'Lembur/jam', 'Total',
+            ], null, 'A1');
+
+            $r = 2;
+            foreach ($absensi as $a) {
+                $sheet->setCellValue("A{$r}", Carbon::parse($a->tanggal)->format('d/m/Y'));
+                // disimpan sebagai teks, supaya nama tidak pernah dibaca sebagai rumus
+                $sheet->setCellValueExplicit("B{$r}", $a->worker->user->fullname, DataType::TYPE_STRING);
+                $sheet->setCellValue("C{$r}", ucfirst($a->kategori));
+                $sheet->setCellValue("D{$r}", $a->jam_kerja - $a->jam_lembur);
+                $sheet->setCellValue("E{$r}", (float) $a->upah_jam);
+                $sheet->setCellValue("F{$r}", (float) $a->jam_lembur);
+                $sheet->setCellValue("G{$r}", (float) $a->upah_lembur);
+                $sheet->setCellValue("H{$r}", "=D{$r}*E{$r}+F{$r}*G{$r}");
+                $r++;
+            }
+
+            $akhir = $r - 1;
+            $sheet->setCellValue("A{$r}", 'Total');
+            $sheet->setCellValue("H{$r}", "=SUM(H2:H{$akhir})");
+
+            $sheet->getStyle('A1:H1')->getFont()->setBold(true);
+            $sheet->getStyle("A{$r}:H{$r}")->getFont()->setBold(true);
+            foreach (['E', 'G', 'H'] as $kolom) {
+                $sheet->getStyle("{$kolom}2:{$kolom}{$r}")->getNumberFormat()->setFormatCode('"Rp" #,##0');
+            }
+            foreach (range('A', 'H') as $kolom) {
+                $sheet->getColumnDimension($kolom)->setAutoSize(true);
+            }
+
+            return response()->streamDownload(
+                fn () => (new Xlsx($spreadsheet))->save('php://output'),
+                $nama,
+                ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+            );
         }
 
         $mpdf = new Mpdf(['format' => 'A4-L', 'tempDir' => storage_path('app/mpdf')]);
