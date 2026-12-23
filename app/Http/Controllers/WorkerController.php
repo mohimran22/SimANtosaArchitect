@@ -265,20 +265,24 @@ public function update(Request $request, Worker $worker)
         'role' => 'nullable|array',
         'role.*' => 'string|exists:roles,name',
     ]);
-
-
-    DB::transaction(function () use ($validated, $worker, $request) {
+    
+    $newPhotoPath = null;   
+    $oldPhotoPath = null; 
+    try {
+    DB::transaction(function () use ($validated, $worker, $request, &$newPhotoPath, &$oldPhotoPath) {
         $user = $worker->user;
 
         // 🔹 Upload foto baru (hapus lama jika ada)
         if ($request->hasFile('photo')) {
-            if ($user->photo && Storage::disk('public')->exists('photos/' . $user->photo)) {
-                Storage::disk('public')->delete('photos/' . $user->photo);
-            }
-            $file = $request->file('photo');
-            $filename = Str::uuid() . '.' . $file->getClientOriginalExtension();
-            $file->storeAs('photos', $filename, 'public');
-            $validated['photo'] = $filename;
+            $newPhotoPath = $request->file('photo')->storeAs(
+                'photos',
+                Str::uuid() . '.' . $request->file('photo')->getClientOriginalExtension(),
+                'public'
+            );
+
+            // basename() menangani data lama (nama file) maupun baru (photos/xxx)
+            $oldPhotoPath = $user->photo ? 'photos/' . basename($user->photo) : null;
+            $validated['photo'] = $newPhotoPath;
         }
 
         $user->update([
@@ -322,7 +326,17 @@ public function update(Request $request, Worker $worker)
             'photo' => $validated['photo'] ?? $worker->photo,
         ]);
     });
+    } catch (\Throwable $e) {
+        // Transaksi gagal: buang foto baru supaya tidak jadi file yatim
+        if ($newPhotoPath && Storage::disk('public')->exists($newPhotoPath)) {
+            Storage::disk('public')->delete($newPhotoPath);
+        }
 
+        throw $e;
+    }
+    if ($oldPhotoPath && Storage::disk('public')->exists($oldPhotoPath)) {
+        Storage::disk('public')->delete($oldPhotoPath);
+    }
     return redirect()
         ->route('workers.show', $worker->id)
         ->with('success', 'Data tukang berhasil diperbarui.');

@@ -270,18 +270,18 @@ class CustomersController extends Controller
         'channel' => ['nullable', Rule::exists('marketing_channels', 'code')],
     ]);
 
-if ($request->hasFile('photo')) {
-    $filename = Str::uuid().'.'.$request->file('photo')->getClientOriginalExtension();
+    if ($request->hasFile('photo')) {
+        $filename = Str::uuid().'.'.$request->file('photo')->getClientOriginalExtension();
 
-    $path = $request->file('photo')->storeAs(
-        'photos',
-        $filename,
-        'public'
-    );
+        $path = $request->file('photo')->storeAs(
+            'photos',
+            $filename,
+            'public'
+        );
 
-    // simpan full relative path
-    $validated['photo'] = $path;   // → photos/uuid.jpg
-}
+        // simpan full relative path
+        $validated['photo'] = $path;   // → photos/uuid.jpg
+    }
 
     // Jika alamat pengiriman sama dengan domisili user
         if ($request->has('same_address')) {

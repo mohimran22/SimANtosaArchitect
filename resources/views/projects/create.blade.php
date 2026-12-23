@@ -27,6 +27,11 @@
 
     <div class="page-body">
         <div class="container-xl">
+            @if($project?->project_type == 3 && !$isContractor && $project->target)
+                @can('ubah data proyek')
+                    @include('projects.components.target-keuangan')
+                @endcan
+            @endif
             @include('projects.components.timeline-horizontal')
                 @php
                 use Illuminate\Support\Facades\Storage;
@@ -634,178 +639,173 @@
                 </x-collapse-card>
             </div>
             @endif
-            @if($project?->project_type == 3 && !$isContractor && $project->target)
-                @can('ubah data proyek')
-                    @include('projects.components.target-keuangan')
-                @endcan
-            @endif
-@unless($isContractor)
-            @if(
-                ($project?->project_type == 1 && $activeStep >= 9)
-                ||
-                ($project?->project_type == 2 && $activeStep >= 9)
-            )
-            <div id="invoice-final" class="step-section">
-                <x-collapse-card :title="$invoiceFinalTitle" target="invoice-final-body" :sticky="true">
-                    <x-slot:actions>
-                        @if($project->project_type == 2)
-                            @can('ubah data proyek')
-
-                            <div class="d-flex align-items-center gap-2">
-
-                                <button type="button"
-                                        id="btn-edit-rab"
-                                        class="btn btn-sm btn-dark"
-                                        title="Edit Data">
-                                    <i class="ti ti-edit"></i>
-                                </button>
-
-                                <button type="submit"
-                                        form="rab-edit-form"
-                                        id="btn-save-rab"
-                                        class="btn btn-sm btn-dark d-none"
-                                        title="Simpan">
-                                    <i class="ti ti-device-floppy"></i>
-                                </button>
-
-                                <button type="button"
-                                        id="btn-cancel-rab"
-                                        class="btn btn-sm btn-danger d-none"
-                                        title="Batal">
-                                    <i class="ti ti-x"></i>
-                                </button>
-
-                            </div>
-
-                            @endcan
-                        @endif
-                    </x-slot:actions>
-                    <div id="rab-view">
-                        @if($project->project_type == 2)
-                            @include('projects.details.rab-process')
-                        @endif
-                    </div>
-                    <div id="rab-edit" style="display:none;">
-                        @if($project->project_type == 2)
-                            @include('projects.edit.rab-process')
-                        @endif
-                    </div>
-                    @if($project->project_type == 1)
-                    <div class="d-flex gap-2">
-                        <a href="{{ route('projects.invoice.final', $project->id) }}"
-                        class="btn btn-dark"
-                        target="_blank">
-                            <i class="ti ti-download"></i>
-                            Download Invoice Pelunasan
-                        </a>
-                        @if(
-                            $invoiceFinal &&
-                            $invoiceFinal->downloaded_at &&
-                            !$invoiceFinal->approved_at
-                        )
-                        <form action="{{ route('projects.invoice.final.approve', $project->id) }}"
-                            method="POST"
-                            class="approve-form"
-                            data-title="Lanjut ke Tahap Berikutnya?"
-                            data-text="Invoice Pelunasan akan disetujui dan proses berlanjut.">
-                            @csrf
-                            <button type="submit" class="btn btn-dark">
-                                <i class="ti ti-check"></i>
-                                Konfirmasi Pelunasan
-                            </button>
-                        </form>
-                        @endif
-                        @if($invoiceFinal?->approved_at)
-                        <span class="text-muted fst-italic d-flex align-items-center gap-1">
-                            <i class="ti ti-check"></i>
-                            Pelunasan Selesai
-                        </span>
-                        @endif
-                    </div>
-                    @endif
-                </x-collapse-card>
-            </div>
-            @endif
-            
-            @if(
-                (
-                    $project?->project_type == 1 && $level9?->is_started && !$ReadOnly
+            @unless($isContractor)
+                @if(
+                    ($project?->project_type == 1 && $activeStep >= 9)
+                    ||
+                    ($project?->project_type == 2 && $activeStep >= 9)
                 )
-                ||
-                (
-                    $project?->project_type == 3 && $level9?->is_started
-                )
-            )
-            <div id="final" class="step-section">
-                    <x-collapse-card :title="$finalTitle" target="final-body">
+                <div id="invoice-final" class="step-section">
+                    <x-collapse-card :title="$invoiceFinalTitle" target="invoice-final-body" :sticky="true">
                         <x-slot:actions>
-                            
-                            @if($project->finalDocument)
+                            @if($project->project_type == 2)
                                 @can('ubah data proyek')
-                                <div class="btn-group">
-                                    <button class="btn btn-sm btn-dark"
-                                            onclick="document.getElementById('form-reupload-{{ $project->project_type }}').classList.toggle('d-none')">
+
+                                <div class="d-flex align-items-center gap-2">
+
+                                    <button type="button"
+                                            id="btn-edit-rab"
+                                            class="btn btn-sm btn-dark"
+                                            title="Edit Data">
                                         <i class="ti ti-edit"></i>
                                     </button>
-                                </div>
-                                @endcan
-                            @elseif($project->finalBuild)
-                                @can('ubah data proyek')
-                                <div class="btn-group">
-                                    <button class="btn btn-sm btn-dark"
-                                            onclick="document.getElementById('form-reupload-{{ $project->project_type }}').classList.toggle('d-none')">
-                                        <i class="ti ti-edit"></i>
+
+                                    <button type="submit"
+                                            form="rab-edit-form"
+                                            id="btn-save-rab"
+                                            class="btn btn-sm btn-dark d-none"
+                                            title="Simpan">
+                                        <i class="ti ti-device-floppy"></i>
                                     </button>
+
+                                    <button type="button"
+                                            id="btn-cancel-rab"
+                                            class="btn btn-sm btn-danger d-none"
+                                            title="Batal">
+                                        <i class="ti ti-x"></i>
+                                    </button>
+
                                 </div>
+
                                 @endcan
                             @endif
                         </x-slot:actions>
-                        @if($project->project_type == 1)
-                            @include('projects.steps.upload-final')
-                        @elseif($project->project_type == 3)
-                            @include('projects.steps.upload-final-build')
-                        @endif
-                        @if($final)
-                        <div class="alert alert-success mt-4 d-flex align-items-center justify-content-between">
-                            <div>
-                                <i class="ti ti-check"></i>
-                                Hasil proyek sudah diupload
-                            </div>
+                        <div id="rab-view">
+                            @if($project->project_type == 2)
+                                @include('projects.details.rab-process')
+                            @endif
                         </div>
-                            <div class="d-flex gap-2">
-                                {{-- Download --}}
-                                <a href="{{ Storage::url($final->document_path) }}"
-                                class="btn btn-dark"
-                                target="_blank">
-                                    <i class="ti ti-download"></i>Download File
-                                </a>
-                            </div>
-                        <form id="form-reupload-{{ $project->project_type }}"
-                            action="{{ $project->final_route }}"
-                            method="POST"
-                            enctype="multipart/form-data"
-                            class="d-none mt-3">
-
-                            @csrf
-
-                            <div class="col-md-6">
-                                <label class="required">Upload Ulang File</label>
-                                <input type="file"
-                                    name="document"
-                                    class="form-control"
-                                    accept=".zip,.rar,.pdf"
-                                    required>
-                            </div>
-                            <div class="mt-3">
-                                <button class="btn btn-sm btn-dark">
-                                    <i class="ti ti-upload"></i> Simpan Perubahan
+                        <div id="rab-edit" style="display:none;">
+                            @if($project->project_type == 2)
+                                @include('projects.edit.rab-process')
+                            @endif
+                        </div>
+                        @if($project->project_type == 1)
+                        <div class="d-flex gap-2">
+                            <a href="{{ route('projects.invoice.final', $project->id) }}"
+                            class="btn btn-dark"
+                            target="_blank">
+                                <i class="ti ti-download"></i>
+                                Download Invoice Pelunasan
+                            </a>
+                            @if(
+                                $invoiceFinal &&
+                                $invoiceFinal->downloaded_at &&
+                                !$invoiceFinal->approved_at
+                            )
+                            <form action="{{ route('projects.invoice.final.approve', $project->id) }}"
+                                method="POST"
+                                class="approve-form"
+                                data-title="Lanjut ke Tahap Berikutnya?"
+                                data-text="Invoice Pelunasan akan disetujui dan proses berlanjut.">
+                                @csrf
+                                <button type="submit" class="btn btn-dark">
+                                    <i class="ti ti-check"></i>
+                                    Konfirmasi Pelunasan
                                 </button>
-                            </div>
-                        </form>
+                            </form>
+                            @endif
+                            @if($invoiceFinal?->approved_at)
+                            <span class="text-muted fst-italic d-flex align-items-center gap-1">
+                                <i class="ti ti-check"></i>
+                                Pelunasan Selesai
+                            </span>
+                            @endif
+                        </div>
                         @endif
                     </x-collapse-card>
-            </div>
-            @endif
+                </div>
+                @endif
+                
+                @if(
+                    (
+                        $project?->project_type == 1 && $level9?->is_started && !$ReadOnly
+                    )
+                    ||
+                    (
+                        $project?->project_type == 3 && $level9?->is_started
+                    )
+                )
+                <div id="final" class="step-section">
+                        <x-collapse-card :title="$finalTitle" target="final-body">
+                            <x-slot:actions>
+                                
+                                @if($project->finalDocument)
+                                    @can('ubah data proyek')
+                                    <div class="btn-group">
+                                        <button class="btn btn-sm btn-dark"
+                                                onclick="document.getElementById('form-reupload-{{ $project->project_type }}').classList.toggle('d-none')">
+                                            <i class="ti ti-edit"></i>
+                                        </button>
+                                    </div>
+                                    @endcan
+                                @elseif($project->finalBuild)
+                                    @can('ubah data proyek')
+                                    <div class="btn-group">
+                                        <button class="btn btn-sm btn-dark"
+                                                onclick="document.getElementById('form-reupload-{{ $project->project_type }}').classList.toggle('d-none')">
+                                            <i class="ti ti-edit"></i>
+                                        </button>
+                                    </div>
+                                    @endcan
+                                @endif
+                            </x-slot:actions>
+                            @if($project->project_type == 1)
+                                @include('projects.steps.upload-final')
+                            @elseif($project->project_type == 3)
+                                @include('projects.steps.upload-final-build')
+                            @endif
+                            @if($final)
+                            <div class="alert alert-success mt-4 d-flex align-items-center justify-content-between">
+                                <div>
+                                    <i class="ti ti-check"></i>
+                                    Hasil proyek sudah diupload
+                                </div>
+                            </div>
+                                <div class="d-flex gap-2">
+                                    {{-- Download --}}
+                                    <a href="{{ Storage::url($final->document_path) }}"
+                                    class="btn btn-dark"
+                                    target="_blank">
+                                        <i class="ti ti-download"></i>Download File
+                                    </a>
+                                </div>
+                            <form id="form-reupload-{{ $project->project_type }}"
+                                action="{{ $project->final_route }}"
+                                method="POST"
+                                enctype="multipart/form-data"
+                                class="d-none mt-3">
+
+                                @csrf
+
+                                <div class="col-md-6">
+                                    <label class="required">Upload Ulang File</label>
+                                    <input type="file"
+                                        name="document"
+                                        class="form-control"
+                                        accept=".zip,.rar,.pdf"
+                                        required>
+                                </div>
+                                <div class="mt-3">
+                                    <button class="btn btn-sm btn-dark">
+                                        <i class="ti ti-upload"></i> Simpan Perubahan
+                                    </button>
+                                </div>
+                            </form>
+                            @endif
+                        </x-collapse-card>
+                </div>
+                @endif
             @endunless
         </div>
     </div>

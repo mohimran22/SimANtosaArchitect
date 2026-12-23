@@ -24,7 +24,14 @@
 
 <div id="target-keuangan" class="step-section">
     <x-collapse-card title="Target & Realisasi Keuangan" target="target-keuangan-body" :sticky="false">
-
+        <div class="pt-legend mb-2">
+            <div class="btn-group btn-group-sm" id="ptMode" role="group" aria-label="Mode grafik">
+                <button type="button" class="btn btn-dark" data-mode="kum">Kumulatif</button>
+                <button type="button" class="btn btn-outline-dark" data-mode="minggu">Per minggu</button>
+            </div>
+        </div>
+        <div class="pt-legend" id="ptLegend"></div>
+        <div style="height:360px;position:relative" class="mb-4"><canvas id="ptKurva"></canvas></div>
         {{-- Posisi terakhir (minggu laporan terakhir) --}}
         @if($ps['minggu'])
             <div class="table-responsive mb-4">
@@ -59,17 +66,6 @@
             <div class="alert alert-secondary">Belum ada laporan mingguan, jadi realisasi belum terhitung.</div>
         @endif
 
-        {{-- Grafik target vs realisasi --}}
-        <div class="pt-legend mb-2">
-            <div class="btn-group btn-group-sm" id="ptMode" role="group" aria-label="Mode grafik">
-                <button type="button" class="btn btn-dark" data-mode="kum">Kumulatif</button>
-                <button type="button" class="btn btn-outline-dark" data-mode="minggu">Per minggu</button>
-            </div>
-        </div>
-        <div class="pt-legend" id="ptLegend"></div>
-        <div style="height:360px;position:relative" class="mb-4"><canvas id="ptKurva"></canvas></div>
-
-        {{-- Tabel mingguan --}}
         @foreach($jenis as $k => $nama)
             @php
                 $weeks   = collect($tg['weeks']);

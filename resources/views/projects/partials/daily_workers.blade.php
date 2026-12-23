@@ -1,4 +1,47 @@
-<x-collapse-card title="Input Absen Tukang" target="tambah-absen-body">
+@if(! $bolehKelola)
+<x-collapse-card title="Kehadiran Tukang" target="tambah-absen-body">
+    <form method="GET" action="{{ url()->current() }}" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+        @foreach(request()->except(['dari', 'sampai']) as $key => $value)
+            <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+        @endforeach
+        <div>
+            <label class="form-label" for="dari">Dari</label>
+            <input type="date" name="dari" id="dari" class="form-control" value="{{ $dari }}" required>
+        </div>
+        <div>
+            <label class="form-label" for="sampai">Sampai</label>
+            <input type="date" name="sampai" id="sampai" class="form-control" value="{{ $sampai }}" required>
+        </div>
+        <button type="submit" class="btn btn-dark">Tampilkan</button>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-bordered align-middle">
+            <thead><tr><th>Tanggal</th><th>Foto</th><th>Nama Tukang</th><th>Kehadiran</th></tr></thead>
+            <tbody>
+                @forelse($kehadiran as $k)
+                    <tr>
+                        <td>{{ $k['tanggal'] }}</td>
+                        <td>
+                            @if($k['foto'])
+                                <img src="{{ asset('storage/' . $k['foto']) }}" alt="{{ $k['nama'] }}"
+                                    class="rounded-circle" width="44" height="44" style="object-fit:cover">
+                            @else
+                                <span class="avatar rounded-circle">{{ mb_substr($k['nama'], 0, 1) }}</span>
+                            @endif
+                        </td>
+                        <td>{{ $k['nama'] }}</td>
+                        <td>{{ $k['hadir'] }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="4">Belum ada absensi pada periode ini.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</x-collapse-card>
+@else
+<x-collapse-card title="Form Absen Tukang" target="tambah-absen-body">
     @if ($errors->any())
         <div class="alert alert-danger">
             <ul class="mb-0">
@@ -9,25 +52,101 @@
         </div>
     @endif
 
-    {{-- 1. Penetapan tukang untuk proyek ini --}}
-    <details class="card mb-3" @if($workers->isEmpty()) open @endif>
-        <summary class="card-header fw-bold">Tukang di proyek ini ({{ $workers->count() }})</summary>
-        <form action="{{ route('build.workers.assign', $project->id) }}" method="POST" class="card-body">
-            @csrf
-            <div class="row g-2 mb-3" style="max-height:260px;overflow-y:auto">
-                @foreach($allWorkers as $worker)
-                    <label class="col-12 col-md-4 form-check ms-2">
-                        <input type="checkbox" class="form-check-input" name="workers[]" value="{{ $worker->id }}"
-                            @checked($workers->contains('id', $worker->id))>
-                        <span class="form-check-label">{{ $worker->user->fullname }}</span>
-                    </label>
-                @endforeach
+    {{-- 1. Setting tukang untuk proyek ini --}}
+    @php
+        [$tersimpan, $belum] = $settings->partition(fn ($s) => $s->upah_jam !== null);
+        $belumLengkap = $belum->isNotEmpty();
+        $isian = old('setting', $belum->values()->all());
+    @endphp
+    <details class="card mb-3" @if($settings->isEmpty() || $belumLengkap) open @endif>
+        <summary class="card-header fw-bold">Setting Tukang untuk proyek ini ({{ $settings->count() }})</summary>
+        <div class="card-body">
+        @if($tersimpan->isNotEmpty())
+            <div class="table-responsive mb-3">
+                <table class="table table-bordered align-middle">
+                    <thead>
+                        <tr><th>Nama Tukang</th><th>Kategori</th><th>Upah per jam</th><th>Upah lembur per jam</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach($tersimpan as $s)
+                            <tr>
+                                <td>{{ $allWorkers->firstWhere('id', $s->worker_id)?->user->fullname }}</td>
+                                <td>{{ ucfirst($s->kategori) }}</td>
+                                <td>Rp {{ number_format($s->upah_jam, 0, ',', '.') }}</td>
+                                <td>Rp {{ number_format($s->upah_lembur, 0, ',', '.') }}</td>
+                                <td>
+                                    <form action="{{ route('build.workers.assign', $project->id) }}" method="POST"
+                                        onsubmit="return confirm('Keluarkan tukang ini dari proyek?')">
+                                        @csrf
+                                        <input type="hidden" name="keluarkan" value="{{ $s->worker_id }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Keluarkan</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
-            <button type="submit" class="btn btn-dark">Simpan daftar tukang</button>
+        @endif
+
+        <form action="{{ route('build.workers.assign', $project->id) }}" method="POST" id="setting">
+            @csrf
+            <div class="d-flex justify-content-end mb-2">
+                <button type="button" class="btn btn-dark" id="tambahSetting">+ Tambah baris</button>
+            </div>
+            <div id="barisBaru" class="d-none">
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle" style="min-width:850px">
+                    <thead>
+                        <tr>
+                            <th style="width:32%">Nama Tukang</th>
+                            <th style="width:18%">Kategori</th>
+                            <th>Upah per jam</th>
+                            <th>Upah lembur per jam</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="settingBody"></tbody>
+                </table>
+            </div>
+            <button type="submit" class="btn btn-dark"
+                onclick="return confirm('Setting yang disimpan tidak bisa diedit. Lanjutkan?')">Simpan setting tukang</button>
+            </div>
         </form>
+        </div>
+
+        <template id="settingTemplate">
+            <tr>
+                <td>
+                    <select name="setting[__i__][worker_id]" class="form-select setting-worker" required>
+                        <option value="">-- Cari tukang --</option>
+                        @foreach($allWorkers->whereNotIn('id', $tersimpan->keys()) as $worker)
+                            {{-- upah per jam awal = upah harian / 8 --}}
+                            <option value="{{ $worker->id }}"
+                                data-tukang="{{ $worker->salary ? round($worker->salary / 8) : '' }}"
+                                data-peladen="{{ $worker->salary_peladen ? round($worker->salary_peladen / 8) : '' }}"
+                                data-lembur="{{ (float) $worker->overtime_rate }}"
+                                data-foto="{{ $worker->user->photo ? asset('storage/' . $worker->user->photo) : '' }}">{{ $worker->user->fullname }}</option>
+                        @endforeach
+                    </select>
+                </td>
+                <td>
+                    <select name="setting[__i__][kategori]" class="form-select kategori">
+                        <option value="tukang">Tukang</option>
+                        <option value="peladen">Peladen</option>
+                    </select>
+                </td>
+                <td><input type="number" name="setting[__i__][upah_jam]" class="form-control upah-jam" min="0" step="any" required></td>
+                <td><input type="number" name="setting[__i__][upah_lembur]" class="form-control upah-lembur" min="0" step="any" required></td>
+                <td><button type="button" class="btn btn-danger btn-sm hapus">×</button></td>
+            </tr>
+        </template>
     </details>
 
     {{-- 2. Absensi per tanggal --}}
+    <details class="card mb-3" open>
+    <summary class="card-header fw-bold">Input Absen Tukang</summary>
+    <div class="card-body">
     <div class="mb-3" style="max-width:240px">
         <label class="form-label fw-bold" for="tglAbsen">Tanggal absensi</label>
         <input type="date" id="tglAbsen" class="form-control" value="{{ $tgl }}" max="{{ now()->toDateString() }}">
@@ -36,24 +155,49 @@
     @if($absensi->isNotEmpty())
         <div class="alert alert-secondary">Absensi tanggal ini sudah disimpan dan dikunci.</div>
         <div class="table-responsive">
-            <table class="table align-middle">
-                <thead><tr><th>Nama</th><th>Peran</th><th>Jam kerja</th><th>Lembur</th></tr></thead>
+            <table class="table table-bordered align-middle">
+                <thead>
+                    <tr>
+                        <th>Nama Tukang</th><th>Kategori</th><th>Jam</th><th>Upah/jam</th>
+                        <th>Lembur (jam)</th><th>Lembur/jam</th><th>Total</th>
+                    </tr>
+                </thead>
                 <tbody>
+                    @php $grand = 0; @endphp
                     @foreach($absensi as $a)
+                        @php
+                            $normal = $a->jam_kerja - $a->jam_lembur;
+                            $total = $normal * $a->upah_jam + $a->jam_lembur * $a->upah_lembur;
+                            $grand += $total;
+                        @endphp
                         <tr>
                             <td>{{ $a->worker->user->fullname }}</td>
                             <td>{{ ucfirst($a->kategori) }}</td>
-                            <td>{{ $a->jam_kerja - $a->jam_lembur }}</td>
+                            <td>{{ (float) $normal }}</td>
+                            <td>Rp {{ number_format($a->upah_jam, 0, ',', '.') }}</td>
                             <td>{{ (float) $a->jam_lembur }}</td>
+                            <td>Rp {{ number_format($a->upah_lembur, 0, ',', '.') }}</td>
+                            <td>Rp {{ number_format($total, 0, ',', '.') }}</td>
                         </tr>
                     @endforeach
                 </tbody>
+                <tfoot>
+                    <tr><th colspan="6">Total</th><th>Rp {{ number_format($grand, 0, ',', '.') }}</th></tr>
+                </tfoot>
             </table>
         </div>
+        @if($buktiFiles->isNotEmpty())
+            <div class="fw-bold mb-1">Bukti kehadiran</div>
+            <ul>
+                @foreach($buktiFiles as $f)
+                    <li><a href="{{ asset('storage/'.$f->path) }}" target="_blank" rel="noopener">{{ $f->nama_asli }}</a></li>
+                @endforeach
+            </ul>
+        @endif
     @elseif($workers->isEmpty())
-        <p>Pilih dulu tukang yang bekerja di proyek ini, lalu simpan daftarnya.</p>
+        <p>Isi dulu Setting Tukang untuk proyek ini, lalu simpan.</p>
     @else
-        <form action="{{ route('build.attendance.store', $project->id) }}" method="POST" id="absensi">
+        <form action="{{ route('build.attendance.store', $project->id) }}" method="POST" id="absensi" enctype="multipart/form-data">
             @csrf
             <input type="hidden" name="tanggal" value="{{ $tgl }}">
 
@@ -64,64 +208,243 @@
                 <input type="search" id="cariTukang" class="form-control w-auto" placeholder="Cari nama">
             </div>
 
-            <div class="list-group mb-3" style="max-height:420px;overflow-y:auto">
+            <div class="list-group mb-2" style="max-height:420px;overflow-y:auto">
                 @foreach($workers as $worker)
                     @php
-                        $last = $terakhir->get($worker->id);
-                        $kat = old("absen.$worker->id.kategori", $last->kategori ?? 'tukang');
+                        $s = $settings->get($worker->id);
+                        $sibuk = in_array($worker->id, $diProyekLain);
                     @endphp
                     <div class="list-group-item d-flex flex-wrap align-items-center gap-3 baris"
-                        data-nama="{{ strtolower($worker->user->fullname) }}">
+                        data-nama="{{ strtolower($worker->user->fullname) }}"
+                        data-upah="{{ (float) $s->upah_jam }}"
+                        data-upah-lembur="{{ (float) $s->upah_lembur }}">
                         <label class="form-check me-auto mb-0">
                             <input type="checkbox" class="form-check-input hadir" value="1"
-                                name="absen[{{ $worker->id }}][hadir]" @checked(old("absen.$worker->id.hadir"))>
+                                name="absen[{{ $worker->id }}][hadir]" @checked(old("absen.$worker->id.hadir")) @disabled($sibuk)>
                             <span class="form-check-label fw-semibold">{{ $worker->user->fullname }}</span>
+                            @if($sibuk) <small class="text-danger d-block">Sudah diabsen di proyek lain</small> @endif
                         </label>
-                        <select name="absen[{{ $worker->id }}][kategori]" class="form-select w-auto kategori">
-                            <option value="tukang" @selected($kat === 'tukang')>Tukang</option>
-                            <option value="peladen" @selected($kat === 'peladen')>Peladen</option>
-                        </select>
+                        <span style="width:80px">{{ $s->kategori ? ucfirst($s->kategori) : '-' }}</span>
                         <div class="input-group" style="width:130px">
-                            <input type="number" step="0.5" min="0.5" max="8" class="form-control jam"
-                                name="absen[{{ $worker->id }}][jam]" value="{{ old("absen.$worker->id.jam") }}">
+                            <input type="number" step="0.5" min="0" max="8" class="form-control jam"
+                                name="absen[{{ $worker->id }}][jam]" value="{{ old("absen.$worker->id.jam") }}" @disabled($sibuk)>
                             <span class="input-group-text">jam</span>
                         </div>
                         <div class="input-group" style="width:170px">
                             <span class="input-group-text">Lembur</span>
                             <input type="number" step="0.5" min="0" max="8" class="form-control lembur"
-                                name="absen[{{ $worker->id }}][lembur]" value="{{ old("absen.$worker->id.lembur") }}">
+                                name="absen[{{ $worker->id }}][lembur]" value="{{ old("absen.$worker->id.lembur") }}" @disabled($sibuk)>
                         </div>
+                        <span class="total fw-semibold text-end" style="width:120px">Rp 0</span>
                     </div>
                 @endforeach
             </div>
+            <div class="text-end fw-bold mb-3">Total upah: <span id="grandTotal">Rp 0</span></div>
+
+            <div class="mb-3">
+                <label class="btn btn-outline-dark mb-1">
+                    Upload bukti kehadiran
+                    <input type="file" name="bukti[]" id="bukti" class="d-none" multiple
+                        accept=".jpg,.jpeg,.png,.webp,.pdf">
+                </label>
+                <div class="small text-muted">Foto atau PDF, maksimal 10 file, 5 MB per file.</div>
+                <div class="d-flex flex-wrap gap-2 mt-2" id="daftarBukti"></div>
+            </div>
 
             <button type="submit" class="btn btn-dark"
-                onclick="return confirm('Simpan dan kunci absensi tanggal ini?')">Simpan & Kunci</button>
+                onclick="return confirm('Simpan dan kunci absensi tanggal ini?')">Simpan</button>
         </form>
     @endif
+    </div>
+    </details>
+    {{-- 3. Riwayat & rekap per periode --}}
+    <details class="card mb-3" id="riwayat" @if(request()->has('dari')) open @endif>
+        <summary class="card-header fw-bold">Riwayat Absensi</summary>
+        <div class="card-body">
+            <form method="GET" action="{{ url()->current() }}#riwayat" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+                @foreach(request()->except(['dari', 'sampai']) as $key => $value)
+                    <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                @endforeach
+                <div>
+                    <label class="form-label" for="dari">Dari</label>
+                    <input type="date" name="dari" id="dari" class="form-control" value="{{ $dari }}" required>
+                </div>
+                <div>
+                    <label class="form-label" for="sampai">Sampai</label>
+                    <input type="date" name="sampai" id="sampai" class="form-control" value="{{ $sampai }}" required>
+                </div>
+                <button type="submit" class="btn btn-dark">Tampilkan</button>
+                @if($riwayat->isNotEmpty())
+                    <div class="d-flex gap-2 ms-auto">
+                        <a href="{{ route('build.attendance.export', [$project->id, 'dari' => $dari, 'sampai' => $sampai, 'format' => 'xlsx']) }}"
+                            class="btn btn-dark d-inline-flex align-items-center gap-2">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+                                <path d="M11.5 21h-4.5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v5m-5 6h7m-3 -3l3 3l-3 3" />
+                            </svg>
+                            Ekspor Excel
+                        </a>
+                        <a href="{{ route('build.attendance.export', [$project->id, 'dari' => $dari, 'sampai' => $sampai, 'format' => 'pdf']) }}"
+                            class="btn btn-outline-dark d-inline-flex align-items-center gap-2">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2" />
+                                <path d="M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4" />
+                                <path d="M7 15a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2l0 -4" />
+                            </svg>
+                            Cetak
+                        </a>
+                    </div>
+                @endif
+            </form>
+
+            @if($riwayat->isEmpty())
+                <p class="mb-0">Tidak ada absensi pada periode ini.</p>
+            @else
+                @php
+                    $total = fn ($a) => ($a->jam_kerja - $a->jam_lembur) * $a->upah_jam + $a->jam_lembur * $a->upah_lembur;
+                @endphp
+                <div class="fw-bold mb-1">Rekap per tukang</div>
+                <div class="table-responsive mb-3">
+                    <table class="table table-bordered align-middle">
+                        <thead><tr><th>Nama Tukang</th><th>Hari hadir</th><th>Jam</th><th>Lembur (jam)</th><th>Total upah</th></tr></thead>
+                        <tbody>
+                            @foreach($riwayat->groupBy('worker_id') as $baris)
+                                <tr>
+                                    <td>{{ $baris->first()->worker->user->fullname }}</td>
+                                    <td>{{ $baris->count() }}</td>
+                                    <td>{{ $baris->sum('jam_kerja') - $baris->sum('jam_lembur') }}</td>
+                                    <td>{{ (float) $baris->sum('jam_lembur') }}</td>
+                                    <td>Rp {{ number_format($baris->sum($total), 0, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot>
+                            <tr><th colspan="4">Total</th><th>Rp {{ number_format($riwayat->sum($total), 0, ',', '.') }}</th></tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="fw-bold mb-1">Detail harian</div>
+                <div class="table-responsive" style="max-height:420px">
+                    <table class="table table-bordered align-middle">
+                        <thead><tr><th>Tanggal</th><th>Nama Tukang</th><th>Kategori</th><th>Jam</th><th>Lembur (jam)</th><th>Total</th></tr></thead>
+                        <tbody>
+                            @foreach($riwayat as $a)
+                                <tr>
+                                    <td>{{ \Carbon\Carbon::parse($a->tanggal)->format('d/m/Y') }}</td>
+                                    <td>{{ $a->worker->user->fullname }}</td>
+                                    <td>{{ ucfirst($a->kategori) }}</td>
+                                    <td>{{ $a->jam_kerja - $a->jam_lembur }}</td>
+                                    <td>{{ (float) $a->jam_lembur }}</td>
+                                    <td>Rp {{ number_format($total($a), 0, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+    </details>
 </x-collapse-card>
 
 @push('js')
 <script>
-(() => {
+document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('tglAbsen').addEventListener('change', e => {
         const url = new URL(location.href);
         url.searchParams.set('tgl', e.target.value);
         location.href = url;
     });
 
+    // ---- Setting tukang ----
+    const body = $('#settingBody');
+    const template = document.getElementById('settingTemplate');
+    let index = 0;
+
+    function isiUpah(row) {
+        const opt = row.find('.setting-worker option:selected');
+        row.find('.upah-jam').val(opt.attr('data-' + row.find('.kategori').val()) || '');
+        row.find('.upah-lembur').val(opt.attr('data-lembur') || '');
+    }
+
+    // foto + nama di daftar dropdown dan di pilihan terpilih
+    function tampilTukang(item) {
+        if (!item.id) return item.text; // placeholder
+
+        const foto = $(item.element).data('foto');
+        const gambar = foto
+            ? $('<img>', { src: foto, alt: '' }).css('object-fit', 'cover')
+            : $('<span>').text(item.text.trim().charAt(0).toUpperCase())
+                .addClass('d-inline-flex align-items-center justify-content-center bg-secondary text-white');
+        gambar.addClass('rounded-circle me-2 flex-shrink-0').css({ width: 28, height: 28 });
+
+        return $('<span class="d-flex align-items-center">').append(gambar, $('<span>').text(item.text));
+    }
+
+    function tambah(data = {}) {
+        const row = $(template.innerHTML.replaceAll('__i__', index++).trim());
+        body.append(row);
+        row.find('.setting-worker').val(data.worker_id || '');
+        row.find('.kategori').val(data.kategori || 'tukang');
+        // ditunda supaya tidak ikut diproses $('.select2') dari script lain di halaman ini
+        setTimeout(() => row.find('.setting-worker').select2({
+            width: '100%',
+            templateResult: tampilTukang,
+            templateSelection: tampilTukang,
+        }));
+        $('#barisBaru').removeClass('d-none');
+        isiUpah(row);
+        if (data.upah_jam != null) row.find('.upah-jam').val(+data.upah_jam);
+        if (data.upah_lembur != null) row.find('.upah-lembur').val(+data.upah_lembur);
+    }
+
+    $('#tambahSetting').on('click', () => tambah());
+    body.on('change', '.setting-worker', function () {
+        const dipakai = body.find('.setting-worker').map((i, s) => s.value).get();
+        if (this.value && dipakai.filter(v => v === this.value).length > 1) {
+            alert('Tukang ini sudah ada di tabel.');
+            $(this).val('').trigger('change');
+            return;
+        }
+        isiUpah($(this).closest('tr'));
+    });
+    body.on('change', '.kategori', function () { isiUpah($(this).closest('tr')); });
+    body.on('click', '.hapus', function () { $(this).closest('tr').remove();
+        $('#barisBaru').toggleClass('d-none', !body.children().length);
+    });
+
+    const isian = Object.values(@json($isian));
+    isian.forEach(tambah);
+
+    // ---- Absensi ----
     const form = document.getElementById('absensi');
     if (!form) return;
 
     const rows = [...form.querySelectorAll('.baris')];
     const el = (r, k) => r.querySelector('.' + k);
-    const hitung = () => document.getElementById('hadirCount').textContent =
-        form.querySelectorAll('.hadir:checked').length;
-    const isi = (r, hadir) => {
+    const rupiah = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+
+    function hitung() {
+        let grand = 0;
+        rows.forEach(r => {
+            const total = el(r, 'hadir').checked
+                ? el(r, 'jam').value * r.dataset.upah + el(r, 'lembur').value * r.dataset.upahLembur
+                : 0;
+            el(r, 'total').textContent = rupiah(total);
+            grand += total;
+        });
+        document.getElementById('grandTotal').textContent = rupiah(grand);
+        document.getElementById('hadirCount').textContent = form.querySelectorAll('.hadir:checked').length;
+    }
+
+    function isi(r, hadir) {
+        if (el(r, 'hadir').disabled) return;
         el(r, 'hadir').checked = hadir;
-        el(r, 'jam').value = hadir ? (el(r, 'jam').value || 8) : '';
-        if (!hadir) el(r, 'lembur').value = '';
-    };
+        if (!hadir) el(r, 'jam').value = el(r, 'lembur').value = '';
+        else if (el(r, 'jam').value === '') el(r, 'jam').value = 8;
+    }
 
     form.addEventListener('click', e => {
         const aksi = e.target.dataset.aksi;
@@ -130,13 +453,52 @@
         hitung();
     });
 
-    form.addEventListener('change', e => {
-        const row = e.target.closest('.baris');
-        if (!row) return;
-        if (e.target.classList.contains('hadir')) isi(row, e.target.checked);
-        // mengisi jam atau lembur otomatis mencentang hadir
-        else if (e.target.matches('.jam, .lembur') && +e.target.value > 0) isi(row, true);
+    form.addEventListener('input', e => {
+        const r = e.target.closest('.baris');
+        if (r && e.target.matches('.jam, .lembur') && +e.target.value > 0) el(r, 'hadir').checked = true;
         hitung();
+    });
+
+    form.addEventListener('change', e => {
+        if (e.target.classList.contains('hadir')) isi(e.target.closest('.baris'), e.target.checked);
+        hitung();
+    });
+
+    let urlPreview = [];
+    document.getElementById('bukti').addEventListener('change', e => {
+        urlPreview.forEach(URL.revokeObjectURL);
+        urlPreview = [];
+
+        document.getElementById('daftarBukti').replaceChildren(...[...e.target.files].map(file => {
+            const url = URL.createObjectURL(file);
+            urlPreview.push(url);
+
+            const link = document.createElement('a');
+            link.href = url;
+            link.target = '_blank';
+            link.className = 'border rounded p-1 text-center small text-truncate';
+            link.style.width = '130px';
+            link.title = file.name;
+
+            const isi = document.createElement(file.type.startsWith('image/') ? 'img' : 'div');
+            isi.className = 'rounded mb-1';
+            isi.style.cssText = 'width:100%;height:100px';
+            if (isi.tagName === 'IMG') {
+                isi.src = url;
+                isi.alt = file.name;
+                isi.style.objectFit = 'cover';
+            } else {
+                isi.textContent = 'PDF';
+                isi.classList.add('bg-light', 'd-flex', 'align-items-center', 'justify-content-center', 'fw-bold');
+            }
+
+            const nama = document.createElement('div');
+            nama.className = 'text-truncate';
+            nama.textContent = file.name;
+
+            link.append(isi, nama);
+            return link;
+        }));
     });
 
     document.getElementById('cariTukang').addEventListener('input', e => {
@@ -145,6 +507,7 @@
     });
 
     hitung();
-})();
+});
 </script>
 @endpush
+@endif

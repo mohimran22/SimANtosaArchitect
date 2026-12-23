@@ -759,6 +759,8 @@ Route::post('/projects/{project}/workers', [BuildAttendanceController::class, 'a
     ->name('build.workers.assign');
 Route::post('/projects/{project}/attendance', [BuildAttendanceController::class, 'store'])
     ->name('build.attendance.store');
+Route::get('/projects/{project}/attendance/export', [BuildAttendanceController::class, 'export'])
+    ->name('build.attendance.export');
 Route::get('/projects/{project}/invoice-panel',
 [ProjectController::class,'invoicePanel'])
 ->name('projects.invoice.panel');

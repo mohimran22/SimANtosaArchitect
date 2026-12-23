@@ -138,6 +138,7 @@
                                     </tr>
                                 @endforeach
                             </tbody>
+                            <tbody id="tenagaAbsensi"></tbody>
                         </table>
                     </div>
                     <template id="tenagaTemplate">
@@ -1022,5 +1023,34 @@ flatpickr("#nextDate", {
     document.querySelectorAll('#jamKerjaTable tr').forEach(function(row){
         hitungTotalJam(row);
     });
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const data = @json($absensiPerTanggal ?? []);
+    const tanggal = document.getElementById('nextDate');
+    const body = document.getElementById('tenagaAbsensi');
+
+    function muat() {
+        body.replaceChildren(...(data[tanggal.value] || []).map(t => {
+            const tr = document.createElement('tr');
+            const sel = () => tr.appendChild(document.createElement('td'));
+            sel().textContent = `${t.nama} (${t.kategori})`;
+            sel().textContent = '1';
+            const alat = document.createElement('input');
+            alat.name = `alat_tukang[${t.id}]`;
+            alat.className = 'form-control';
+            sel().appendChild(alat);
+            sel();
+            return tr;
+        }));
+
+        if (!body.children.length) {
+            body.innerHTML = '<tr><td colspan="4" class="text-muted">Belum ada absensi pada tanggal ini.</td></tr>';
+        }
+    }
+
+    tanggal.addEventListener('change', muat);
+    muat();
+});
 </script>
 @endpush
