@@ -75,127 +75,22 @@
 
         </div>
 
+        @php
+            [$absensiPerTanggal, $buktiPerTanggal] = \App\Http\Controllers\BuildAttendanceController::untukLaporan($project);
+        @endphp
         <div class="card shadow-sm border-0 mb-3">
-            <div class="card-header fw-bold d-flex justify-content-between">
-                <span>Tenaga Kerja & Alat Bantu</span>
-                    <button type="button" class="btn btn-sm btn-dark btn-add-icon" id="addTenaga" data-bs-toggle="tooltip" title="Tambah Tenaga">
-                        <i class="ti ti-plus"></i>
-                    </button>
-            </div>
-            <div class="card-body p-0">
-                <div class="mb-3 mt-4 ps-4">
-                    <div class="table-responsive">
-                        <table class="table table-bordered mb-4">
-                            <thead class="table-light">
-                                <tr>
-                                    <th width="300">Keahlian</th>
-                                    <th width="150">Jumlah (Org)</th>
-                                    <th>Alat Bantu</th>
-                                    <th width="40"></th>
-                                </tr>
-                            </thead>
-                            @php
-                                $workersOld = old('worker_id', ['']);
-                            @endphp
-                            <tbody id="tenagaTable">
-                                @foreach($workersOld as $i => $workerId)
-                                    <tr>
-                                        <td>
-                                            <select name="worker_id[]" class="form-select select2 worker-select">
-                                                <option value="">-- Pilih Tenaga Kerja --</option>
-                                                    {{-- @foreach($workers as $worker)
-                                                        <option value="{{ $worker->id }}"
-                                                            {{ $workerId == $worker->id ? 'selected' : '' }}>
-                                                            {{ $worker->user->fullname }}
-                                                        </option>
-                                                    @endforeach --}}
-                                                <option value="manual"
-                                                    {{ $workerId == 'manual' ? 'selected' : '' }}>
-                                                    + Manual Input
-                                                </option>
-                                            </select>
-
-                                            <input
-                                                type="text"
-                                                name="keahlian[]"
-                                                class="form-control mt-2 manual-input {{ $workerId=='manual' ? '' : 'd-none' }}"
-                                                value="{{ old('keahlian.'.$i) }}">
-                                        </td>
-
-                                        <td>
-                                            <input type="number" name="jumlah[]" class="form-control" value="{{ old('jumlah.'.$i) }}">
-                                        </td>
-
-                                        <td>
-                                            <input name="alat[]" class="form-control" value="{{ old('alat.'.$i) }}">
-                                        </td>
-
-                                        <td>
-                                            <button type="button" class="btn btn-danger btn-sm removeTenaga">
-                                                ×
-                                            </button>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                            <tbody id="tenagaAbsensi"></tbody>
-                        </table>
-                    </div>
-                    <template id="tenagaTemplate">
-                        <tr>
-                            <td>
-                                <select name="worker_id[]" class="form-select select2 worker-select">
-                                    <option value="">-- Pilih Tenaga Kerja --</option>
-
-                                    {{-- @foreach($workers as $worker)
-                                        <option value="{{ $worker->id }}">
-                                            {{ $worker->user->fullname }}
-                                        </option>
-                                    @endforeach --}}
-
-                                    <option value="manual">+ Manual Input</option>
-                                </select>
-
-                                <input type="text"
-                                    name="keahlian[]"
-                                    class="form-control mt-2 manual-input d-none"
-                                    placeholder="Isi keahlian manual">
-                            </td>
-
-                            <td>
-                                <input type="number" name="jumlah[]" class="form-control">
-                            </td>
-
-                            <td>
-                                <input name="alat[]" class="form-control">
-                            </td>
-
-                            <td>
-                                <button type="button" class="btn btn-danger btn-sm removeTenaga">
-                                    ×
-                                </button>
-                            </td>
-                        </tr>
-                    </template>
+            <div class="card-header fw-bold">Tenaga Kerja & Alat Bantu</div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered">
+                        <thead class="table-light">
+                            <tr><th width="300">Keahlian</th><th width="150">Jumlah (Org)</th><th>Alat Bantu</th></tr>
+                        </thead>
+                        <tbody id="tenagaAbsensi"></tbody>
+                    </table>
                 </div>
-                <div class="md-6 mb-4 ps-4">
-                    <label class="fw-bold">File Upload Foto Tukang</label>
-                    <div class="text-muted mb-2">Bisa berupa foto atau dokumen (Maks ukuran 1Mb)</div>
-                    <input type="file" id="documentation_tenaga"
-                        name="documentation_tenaga[]"
-                        class="d-none image-input"
-                        data-preview="preview-tenaga"
-                        accept="image/*,application/pdf"
-                        multiple>
-                     <label for="documentation_tenaga"
-                        class="btn btn-dark btn-add-icon"
-                        data-bs-toggle="tooltip"
-                        title="Upload Foto Tukang">
-                        <i class="ti ti-photo-plus"></i>
-                    </label>
-                        <div id="preview-tenaga"
-                            class="mt-3 d-flex flex-wrap gap-3"></div>
-                </div>
+                <div class="fw-bold mt-3">Bukti Kehadiran</div>
+                <div id="buktiAbsensi" class="d-flex flex-wrap gap-3 mt-2"></div>
             </div>
         </div>
 
@@ -765,44 +660,6 @@ flatpickr("#nextDate", {
 </script>
 <script>
     document.addEventListener("DOMContentLoaded", function() {
-        $('.select2').select2({ width:'100%' });
-        document.getElementById('addTenaga').addEventListener('click', function() {
-            let template = document.getElementById('tenagaTemplate');
-            let clone = template.content.cloneNode(true);
-            document.querySelector('#tenagaTable').appendChild(clone);
-            $('#tenagaTable .select2').last().select2({ width:'100%' });
-        });
-        document.addEventListener('click', function(e) {
-
-            if(e.target.classList.contains('removeTenaga')) {
-
-                let rows = document.querySelectorAll('#tenagaTable tr');
-
-                if(rows.length > 1){
-                    e.target.closest('tr').remove();
-                } else {
-                    alert('Minimal 1 baris harus ada');
-                }
-            }
-
-        });
-        $(document).on('change', '.worker-select', function(){
-
-            let row = $(this).closest('tr');
-            let manualInput = row.find('.manual-input');
-
-            if($(this).val() === 'manual'){
-                manualInput.removeClass('d-none');
-            } else {
-                manualInput.addClass('d-none');
-                manualInput.val('');
-            }
-
-        });
-    });
-</script>
-<script>
-    document.addEventListener("DOMContentLoaded", function() {
 
         // INIT SELECT2
         $('.select2').select2({ width:'100%' });
@@ -893,58 +750,6 @@ flatpickr("#nextDate", {
     });
 </script>
 <script>
-    document.addEventListener("change", function(e){
-
-        // if(e.target.classList.contains("image-input")){
-        //     let previewId = e.target.dataset.preview;
-        //     let previewContainer = document.getElementById(previewId);
-
-        //     previewContainer.innerHTML = "";
-
-        //     Array.from(e.target.files).forEach(file => {
-
-        //         let div = document.createElement("div");
-        //         div.style.width = "120px";
-
-        //         // JIKA IMAGE
-        //         if(file.type.startsWith("image/")){
-
-        //             let reader = new FileReader();
-
-        //             reader.onload = function(event){
-
-        //                 div.innerHTML = `
-        //                     <img src="${event.target.result}" 
-        //                         class="img-fluid rounded shadow-sm mb-2">
-        //                     <small class="d-block text-truncate">${file.name}</small>
-        //                 `;
-
-        //                 previewContainer.appendChild(div);
-        //             }
-
-        //             reader.readAsDataURL(file);
-
-        //         }
-        //         // JIKA PDF
-        //         else if(file.type === "application/pdf"){
-
-        //             div.innerHTML = `
-        //                 <div class="border rounded p-3 text-center shadow-sm">
-        //                     📄
-        //                     <div class="small mt-2 text-truncate">${file.name}</div>
-        //                 </div>
-        //             `;
-
-        //             previewContainer.appendChild(div);
-        //         }
-
-        //     });
-
-        // }
-
-    });
-</script>
-<script>
     document.getElementById('addJamKerja')
         ?.addEventListener('click', function () {
 
@@ -1026,30 +831,59 @@ flatpickr("#nextDate", {
 </script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    const data = @json($absensiPerTanggal ?? []);
+    const data = @json($absensiPerTanggal);
+    const bukti = @json($buktiPerTanggal);
     const tanggal = document.getElementById('nextDate');
     const body = document.getElementById('tenagaAbsensi');
+    const galeri = document.getElementById('buktiAbsensi');
 
     function muat() {
         body.replaceChildren(...(data[tanggal.value] || []).map(t => {
             const tr = document.createElement('tr');
-            const sel = () => tr.appendChild(document.createElement('td'));
-            sel().textContent = `${t.nama} (${t.kategori})`;
-            sel().textContent = '1';
+            tr.insertCell().textContent = `${t.nama} (${t.kategori})`;
+            tr.insertCell().textContent = '1';
             const alat = document.createElement('input');
             alat.name = `alat_tukang[${t.id}]`;
             alat.className = 'form-control';
-            sel().appendChild(alat);
-            sel();
+            tr.insertCell().appendChild(alat);
             return tr;
         }));
-
         if (!body.children.length) {
-            body.innerHTML = '<tr><td colspan="4" class="text-muted">Belum ada absensi pada tanggal ini.</td></tr>';
+            body.innerHTML = '<tr><td colspan="3" class="text-muted">Belum ada absensi pada tanggal ini.</td></tr>';
         }
+
+        galeri.replaceChildren(...(bukti[tanggal.value] || []).map(f => {
+            const a = document.createElement('a');
+            a.href = f.url;
+            a.target = '_blank';
+            a.className = 'border rounded p-1 text-center small text-truncate';
+            a.style.width = '130px';
+            if (/\.(jpe?g|png|webp)$/i.test(f.url)) {
+                const img = document.createElement('img');
+                img.src = f.url;
+                img.style.cssText = 'width:100%;height:100px;object-fit:cover';
+                a.appendChild(img);
+            }
+            const nama = document.createElement('div');
+            nama.className = 'text-truncate';
+            nama.textContent = f.nama;
+            a.appendChild(nama);
+            return a;
+        }));
+        if (!galeri.children.length) galeri.textContent = 'Belum ada bukti.';
     }
 
     tanggal.addEventListener('change', muat);
+
+    // tanggal laporan mengikuti tanggal absensi, kalau tanggal itu masih bisa dipilih
+    const absen = document.getElementById('tglAbsen')?.value;
+    const picker = tanggal._flatpickr;
+    if (picker && data[absen]) {
+        const awal = tanggal.value;
+        picker.setDate(absen);
+        if (!tanggal.value) picker.setDate(awal);
+    }
+
     muat();
 });
 </script>

@@ -59,8 +59,8 @@
                         <h3 class="fw-semibold mb-3 border-bottom pb-2">🧍 Informasi Pribadi</h3>
                         <div class="row g-4">
                             <div class="col-md-5">
-                                <label class="form-label">Nama Lengkap</label>
-                                <input type="text" name="fullname" class="form-control @error('fullname') is-invalid @enderror"  value="{{ old('fullname') }}">
+                                <label class="form-label required">Nama Lengkap</label>
+                                <input type="text" name="fullname" class="form-control @error('fullname') is-invalid @enderror"  value="{{ old('fullname') }}" required>
                                 @error('fullname')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -134,15 +134,15 @@
                         <h3 class="fw-semibold mb-3 border-bottom pb-2">📞 Kontak & Alamat</h3>
                         <div class="row g-4">
                             <div class="col-md-6">
-                                <label class="form-label">Nomor Telepon</label>
-                                <input type="text" name="phone" class="form-control @error('phone') is-invalid @enderror" value="{{ old('phone') }}">
+                                <label class="form-label required">Nomor Telepon</label>
+                                <input type="text" name="phone" class="form-control @error('phone') is-invalid @enderror" value="{{ old('phone') }}" required>
                                 @error('phone')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label">Email</label>
-                                <input type="email" name="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email') }}">
+                                <label class="form-label required">Email</label>
+                                <input type="email" name="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email') }}" required>
                                 @error('email')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -258,8 +258,8 @@
                                 @enderror
                             </div>
                             <div class="col-md-10">
-                                <label class="form-label" for="role">Posisi :</label>
-                                <select class="form-select select2" name="role[]" multiple>
+                                <label class="form-label required" for="role">Posisi :</label>
+                                <select class="form-select select2" name="role[]" multiple required>
                                     @foreach (config('eksternal_roles.roles') as $role)
                                         <option value="{{ $role }}" 
                                             {{ in_array($role, old('role', [])) ? 'selected' : '' }}>

@@ -13,6 +13,9 @@ use Mpdf\Mpdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use App\Models\BuildDailyReport;
+use App\Models\BuildDailyWorker;
+use Illuminate\Support\Facades\Storage;
 
 class BuildAttendanceController extends Controller
 {
@@ -51,7 +54,8 @@ class BuildAttendanceController extends Controller
             'allWorkers' => $allWorkers,
             'settings'   => $settings,
             'buktiFiles' => DB::table('build_attendance_files')
-                ->where('project_id', $project->id)->where('tanggal', $tgl)->get(),
+                ->where('project_id', $project->id)->get()
+                ->groupBy(fn ($f) => Carbon::parse($f->tanggal)->toDateString()),
             'diProyekLain' => BuildAttendance::where('tanggal', $tgl)
                 ->where('project_id', '!=', $project->id)->pluck('worker_id')->all(),
             'workers'    => $allWorkers->whereIn('id', $settings->keys())->values(),
@@ -233,7 +237,7 @@ class BuildAttendanceController extends Controller
                 ]);
             }
         });
-
+        self::syncLaporan($project->id, $tgl);
         return back()->with('success', 'Absensi disimpan dan dikunci.');
     }
     public function update(Request $request, Project $project, BuildAttendance $attendance)
@@ -268,10 +272,19 @@ public function destroy(Project $project, BuildAttendance $attendance)
     abort_unless($attendance->project_id == $project->id, 404);
 
     $attendance->delete();
-
+    self::syncLaporan($project->id, Carbon::parse($attendance->tanggal)->toDateString());
     return back()->with('success', 'Absensi dihapus.');
 }
+public function destroyTanggal(Project $project, string $tanggal)
+{
+    $this->cekAkses($project);
+    $tgl = Carbon::parse($tanggal)->toDateString();
 
+    BuildAttendance::where('project_id', $project->id)->where('tanggal', $tgl)->delete();
+    self::syncLaporan($project->id, $tgl);
+
+    return back()->with('success', 'Absensi tanggal tersebut dihapus.');
+}
     public function export(Request $request, Project $project)
     {
         $this->cekAkses($project);
@@ -340,4 +353,72 @@ public function destroy(Project $project, BuildAttendance $attendance)
             'Content-Disposition' => "attachment; filename=\"{$nama}\"",
         ]);
     }
+    public static function untukLaporan(Project $project): array
+{
+    $tanggal = fn ($t) => Carbon::parse($t)->toDateString();
+
+    $absensi = BuildAttendance::with('worker.user')
+        ->where('project_id', $project->id)->orderBy('id')->get()
+        ->groupBy(fn ($a) => $tanggal($a->tanggal))
+        ->map(fn ($grup) => $grup->map(fn ($a) => [
+            'id'       => $a->worker_id,
+            'nama'     => $a->worker->user->fullname,
+            'kategori' => ucfirst($a->kategori),
+        ])->values());
+
+    $bukti = DB::table('build_attendance_files')
+        ->where('project_id', $project->id)->get()
+        ->groupBy(fn ($f) => $tanggal($f->tanggal))
+        ->map(fn ($grup) => $grup->map(fn ($f) => [
+            'nama' => $f->nama_asli,
+            'url'  => asset('storage/' . $f->path),
+        ])->values());
+
+    return [$absensi, $bukti];
+}
+public static function syncLaporan($projectId, $tanggal, array $alat = []): void
+{
+    $report = BuildDailyReport::where('project_id', $projectId)
+        ->whereDate('tanggal', $tanggal)->where('is_libur', false)->first();
+
+    if (! $report) return;
+
+    $ids = BuildAttendance::where('project_id', $projectId)
+        ->where('tanggal', $tanggal)->pluck('worker_id');
+
+    // tukang yang absensinya sudah dihapus (baris manual lama tidak disentuh)
+    BuildDailyWorker::where('daily_report_id', $report->id)
+        ->whereNotNull('worker_id')->whereNotIn('worker_id', $ids)->delete();
+    // kalau tanggal ini punya absensi, baris manual lama diganti
+    if ($ids->isNotEmpty()) {
+        BuildDailyWorker::where('daily_report_id', $report->id)
+            ->whereNull('worker_id')->delete();
+    }
+    foreach ($ids as $id) {
+        $row = BuildDailyWorker::firstOrNew(['daily_report_id' => $report->id, 'worker_id' => $id]);
+        $row->jumlah = 1;
+        if (array_key_exists($id, $alat)) $row->alat = $alat[$id];
+        $row->save();
+    }
+
+    $files = DB::table('build_attendance_files')
+        ->where('project_id', $projectId)->where('tanggal', $tanggal)->get();
+
+    foreach ($files as $f) {
+        // disalin, supaya hapus foto di laporan tidak menghapus bukti absensi
+        $path = "daily/tenaga/{$report->id}-" . basename($f->path);
+
+        if ($report->documentations()->where('file_path', $path)->exists()) continue;
+        if (! Storage::disk('public')->exists($f->path)) continue;
+
+        Storage::disk('public')->copy($f->path, $path);
+
+        $report->documentations()->create([
+            'category'  => 'tenaga',
+            'file_path' => $path,
+            'file_name' => $f->nama_asli,
+            'file_type' => Storage::disk('public')->mimeType($f->path) ?: 'application/octet-stream',
+        ]);
+    }
+}
 }

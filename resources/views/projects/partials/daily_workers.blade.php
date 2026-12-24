@@ -76,7 +76,7 @@
                                 <td>Rp {{ number_format($s->upah_lembur, 0, ',', '.') }}</td>
                                 <td>
                                     <form action="{{ route('build.workers.assign', $project->id) }}" method="POST"
-                                        onsubmit="return confirm('Keluarkan tukang ini dari proyek?')">
+                                        data-konfirmasi="Keluarkan tukang ini dari proyek?">
                                         @csrf
                                         <input type="hidden" name="keluarkan" value="{{ $s->worker_id }}">
                                         <button type="submit" class="btn btn-outline-danger btn-sm">Keluarkan</button>
@@ -89,7 +89,8 @@
             </div>
         @endif
 
-        <form action="{{ route('build.workers.assign', $project->id) }}" method="POST" id="setting">
+        <form action="{{ route('build.workers.assign', $project->id) }}" method="POST" id="setting"
+            data-konfirmasi="Setting yang disimpan tidak bisa diedit. Lanjutkan?">
             @csrf
             <div class="d-flex justify-content-end mb-2">
                 <button type="button" class="btn btn-dark" id="tambahSetting">+ Tambah baris</button>
@@ -109,8 +110,7 @@
                     <tbody id="settingBody"></tbody>
                 </table>
             </div>
-            <button type="submit" class="btn btn-dark mt-4"
-                onclick="return confirm('Setting yang disimpan tidak bisa diedit. Lanjutkan?')">Simpan setting tukang</button>
+            <button type="submit" class="btn btn-dark mt-4">Simpan setting tukang</button>
             </div>
         </form>
         </div>
@@ -160,89 +160,14 @@
     </div>
 
     @if($absensi->isNotEmpty())
-        <div class="alert alert-secondary">Absensi tanggal ini sudah disimpan. Gunakan Edit atau Hapus untuk koreksi.</div>
-        <div class="table-responsive">
-            <table class="table table-bordered align-middle">
-                <thead>
-                    <tr>
-                        <th>Nama Tukang</th><th>Kategori</th><th>Hari</th><th>Upah/hari</th>
-                        <th>Lembur (jam)</th><th>Lembur/jam</th><th>Total</th><th>Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @php $grand = 0; @endphp
-                    @foreach($absensi as $a)
-                        @php
-                            $normal = $a->jam_kerja - $a->jam_lembur;
-                            $total = $normal * $a->upah_jam + $a->jam_lembur * $a->upah_lembur;
-                            $grand += $total;
-                        @endphp
-                        <tr>
-                            <td>{{ $a->worker->user->fullname }}</td>
-                            <td>{{ ucfirst($a->kategori) }}</td>
-                            <td>
-                                <span class="lihat">{{ $normal / 8 }}</span>
-                                <select name="jam" form="edit-{{ $a->id }}" class="form-select ubah d-none" style="width:110px">
-                                    <option value="0" @selected($normal == 0)>-</option>
-                                    <option value="8" @selected($normal == 8)>1 hari</option>
-                                    <option value="4" @selected($normal == 4)>½ hari</option>
-                                </select>
-                            </td>
-                            <td>Rp {{ number_format($a->upah_jam * 8, 0, ',', '.') }}</td>
-                            <td>
-                                <span class="lihat">{{ (float) $a->jam_lembur }}</span>
-                                <input type="number" name="lembur" form="edit-{{ $a->id }}" value="{{ (float) $a->jam_lembur }}"
-                                    class="form-control ubah d-none" style="width:90px" min="0" max="8" step="0.5" required>
-                            </td>
-                            <td>Rp {{ number_format($a->upah_lembur, 0, ',', '.') }}</td>
-                            <td>Rp {{ number_format($total, 0, ',', '.') }}</td>
-                            <td class="text-nowrap">
-                                <form id="edit-{{ $a->id }}" method="POST"
-                                    action="{{ route('build.attendance.update', [$project->id, $a->id]) }}">
-                                    @csrf
-                                    @method('PUT')
-                                </form>
-
-                                <button type="button" class="btn btn-outline-dark btn-sm lihat" data-edit title="Edit" aria-label="Edit">
-                                    <i class="ti ti-pencil"></i>
-                                </button>
-                                <button type="submit" form="edit-{{ $a->id }}" class="btn btn-dark btn-sm ubah d-none" title="Simpan" aria-label="Simpan">
-                                    <i class="ti ti-check"></i>
-                                </button>
-                                <button type="reset" form="edit-{{ $a->id }}" class="btn btn-outline-secondary btn-sm ubah d-none" data-batal title="Batal" aria-label="Batal">
-                                    <i class="ti ti-x"></i>
-                                </button>
-
-                                <form method="POST" class="d-inline lihat"
-                                    action="{{ route('build.attendance.destroy', [$project->id, $a->id]) }}"
-                                    onsubmit="return confirm('Hapus absensi tukang ini?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-outline-danger btn-sm" title="Hapus" aria-label="Hapus">
-                                        <i class="ti ti-trash"></i>
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-                <tfoot>
-                    <tr><th colspan="6">Total</th><th>Rp {{ number_format($grand, 0, ',', '.') }}</th><th></th></tr>
-                </tfoot>
-            </table>
-        </div>
-        @if($buktiFiles->isNotEmpty())
-            <div class="fw-bold mb-1 mt-4">Bukti kehadiran</div>
-            <ul>
-                @foreach($buktiFiles as $f)
-                    <li><a href="{{ asset('storage/'.$f->path) }}" target="_blank" rel="noopener">{{ $f->nama_asli }}</a></li>
-                @endforeach
-            </ul>
-        @endif
+    <div class="alert alert-secondary d-flex flex-wrap align-items-center gap-2">
+        <span>Absensi tanggal ini sudah disimpan.</span>
+    </div>
     @elseif($workers->isEmpty())
         <p>Isi dulu Setting Tukang untuk proyek ini, lalu simpan.</p>
     @else
-        <form action="{{ route('build.attendance.store', $project->id) }}" method="POST" id="absensi" enctype="multipart/form-data">
+        <form action="{{ route('build.attendance.store', $project->id) }}" method="POST" id="absensi" enctype="multipart/form-data"
+            data-konfirmasi="Simpan dan kunci absensi tanggal ini?">
             @csrf
             <input type="hidden" name="tanggal" value="{{ $tgl }}">
 
@@ -298,8 +223,7 @@
                 <div class="d-flex flex-wrap gap-2 mt-2" id="daftarBukti"></div>
             </div>
 
-            <button type="submit" class="btn btn-dark"
-                onclick="return confirm('Simpan dan kunci absensi tanggal ini?')">Simpan</button>
+            <button type="submit" class="btn btn-dark">Simpan</button>
         </form>
     @endif
     </div>
@@ -351,8 +275,50 @@
             @else
                 @php
                     $total = fn ($a) => ($a->jam_kerja - $a->jam_lembur) * $a->upah_jam + $a->jam_lembur * $a->upah_lembur;
+                    $mulai = \Carbon\Carbon::parse($project->start_date)->startOfWeek();
+                    $perMinggu = $riwayat
+                        ->groupBy(fn ($a) => \Carbon\Carbon::parse($a->tanggal)->toDateString())
+                        ->groupBy(fn ($g, $t) => intdiv((int) $mulai->diffInDays(\Carbon\Carbon::parse($t)), 7) + 1, true);
                 @endphp
-                <div class="fw-bold mb-1">Rekap per tukang</div>
+                <div class="table-responsive mb-3">
+                    <table class="table table-bordered align-middle">
+                        <thead><tr><th width="20">No</th><th>Tanggal</th><th>Jumlah Tukang</th><th>Total Upah</th><th width="120">Aksi</th></tr></thead>
+                        @foreach($perMinggu as $minggu => $hari)
+                            <tbody>
+                                <tr class="table-secondary minggu-absen" style="cursor:pointer">
+                                    <td colspan="5" class="fw-bold">
+                                        <span class="ikon-minggu">{{ $loop->last ? '▼' : '▶' }}</span>
+                                        Minggu ke-{{ $minggu }} ({{ $hari->count() }} Hari Kerja)
+                                    </td>
+                                </tr>
+                                @foreach($hari as $t => $baris)
+                                    <tr class="{{ $loop->parent->last ? '' : 'd-none' }}">
+                                        <td>{{ $loop->iteration }}</td>
+                                        <td>{{ \Carbon\Carbon::parse($t)->format('d/m/Y') }}</td>
+                                        <td>{{ $baris->count() }} orang</td>
+                                        <td>Rp {{ number_format($baris->sum($total), 0, ',', '.') }}</td>
+                                        <td class="text-nowrap">
+                                            <button type="button" class="btn btn-sm btn-dark" title="Detail"
+                                                data-bs-toggle="modal" data-bs-target="#absen-{{ $t }}">
+                                                <i class="ti ti-eye"></i>
+                                            </button>
+                                            <form method="POST" class="d-inline"
+                                                action="{{ route('build.attendance.destroyTanggal', [$project->id, $t]) }}"
+                                                data-konfirmasi="Hapus semua absensi tanggal ini?">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-dark" title="Hapus">
+                                                    <i class="ti ti-trash"></i>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        @endforeach
+                    </table>
+                </div>
+                <div class="fw-bold mt-3 mb-2 px-2">Rekap berdasarkan tukang</div>
                 <div class="table-responsive mb-3">
                     <table class="table table-bordered align-middle">
                         <thead><tr><th>Nama Tukang</th><th>Hari hadir</th><th>Hari Kerja</th><th>Lembur (jam)</th><th>Total upah</th></tr></thead>
@@ -372,33 +338,199 @@
                         </tfoot>
                     </table>
                 </div>
-
-                <div class="fw-bold mb-1">Detail harian</div>
-                <div class="table-responsive" style="max-height:420px">
-                    <table class="table table-bordered align-middle">
-                        <thead><tr><th>Tanggal</th><th>Nama Tukang</th><th>Kategori</th><th>Hari</th><th>Lembur (jam)</th><th>Total</th></tr></thead>
-                        <tbody>
-                            @foreach($riwayat as $a)
-                                <tr>
-                                    <td>{{ \Carbon\Carbon::parse($a->tanggal)->format('d/m/Y') }}</td>
-                                    <td>{{ $a->worker->user->fullname }}</td>
-                                    <td>{{ ucfirst($a->kategori) }}</td>
-                                    <td>{{ ($a->jam_kerja - $a->jam_lembur) / 8 }}</td>
-                                    <td>{{ (float) $a->jam_lembur }}</td>
-                                    <td>Rp {{ number_format($total($a), 0, ',', '.') }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
             @endif
         </div>
     </details>
+    @foreach($riwayat->concat($absensi)->unique('id')->groupBy(fn ($a) => \Carbon\Carbon::parse($a->tanggal)->toDateString()) as $t => $baris)
+        <div class="modal fade" id="absen-{{ $t }}" tabindex="-1">
+            <div class="modal-dialog modal-xl modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Detail Absensi {{ \Carbon\Carbon::parse($t)->format('d/m/Y') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="table-responsive">
+                            <table class="table table-bordered align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Nama Tukang</th><th>Kategori</th><th>Hari</th><th>Upah/hari</th>
+                                        <th>Lembur (jam)</th><th>Lembur/jam</th><th>Total</th><th>Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($baris as $a)
+                                        @php $normal = $a->jam_kerja - $a->jam_lembur; @endphp
+                                        <tr>
+                                            <td>{{ $a->worker->user->fullname }}</td>
+                                            <td>{{ ucfirst($a->kategori) }}</td>
+                                            <td>
+                                                <span class="lihat">{{ $normal / 8 }}</span>
+                                                <select name="jam" form="edit-{{ $a->id }}" class="form-select ubah d-none" style="width:110px">
+                                                    <option value="0" @selected($normal == 0)>-</option>
+                                                    <option value="8" @selected($normal == 8)>1 hari</option>
+                                                    <option value="4" @selected($normal == 4)>½ hari</option>
+                                                </select>
+                                            </td>
+                                            <td>Rp {{ number_format($a->upah_jam * 8, 0, ',', '.') }}</td>
+                                            <td>
+                                                <span class="lihat">{{ (float) $a->jam_lembur }}</span>
+                                                <input type="number" name="lembur" form="edit-{{ $a->id }}" value="{{ (float) $a->jam_lembur }}"
+                                                    class="form-control ubah d-none" style="width:90px" min="0" max="8" step="0.5" required>
+                                            </td>
+                                            <td>Rp {{ number_format($a->upah_lembur, 0, ',', '.') }}</td>
+                                            <td>Rp {{ number_format(($a->jam_kerja - $a->jam_lembur) * $a->upah_jam + $a->jam_lembur * $a->upah_lembur, 0, ',', '.') }}</td>
+                                            <td class="text-nowrap">
+                                                <form id="edit-{{ $a->id }}" method="POST"
+                                                    action="{{ route('build.attendance.update', [$project->id, $a->id]) }}">
+                                                    @csrf
+                                                    @method('PUT')
+                                                </form>
+                                                <button type="button" class="btn btn-outline-dark btn-sm lihat" data-edit title="Edit">
+                                                    <i class="ti ti-pencil"></i>
+                                                </button>
+                                                <button type="submit" form="edit-{{ $a->id }}" class="btn btn-dark btn-sm ubah d-none" title="Simpan">
+                                                    <i class="ti ti-check"></i>
+                                                </button>
+                                                <button type="reset" form="edit-{{ $a->id }}" class="btn btn-outline-secondary btn-sm ubah d-none" data-batal title="Batal">
+                                                    <i class="ti ti-x"></i>
+                                                </button>
+                                                <form method="POST" class="d-inline lihat"
+                                                    action="{{ route('build.attendance.destroy', [$project->id, $a->id]) }}"
+                                                    data-konfirmasi="Hapus absensi tukang ini?">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm" title="Hapus">
+                                                        <i class="ti ti-trash"></i>
+                                                    </button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="fw-bold mt-3 mb-2">Bukti kehadiran</div>
+                        <div class="d-flex flex-wrap gap-3">
+                            @forelse($buktiFiles[$t] ?? [] as $f)
+                                @php $pdf = \Illuminate\Support\Str::endsWith(strtolower($f->path), '.pdf'); @endphp
+                                <a href="{{ asset('storage/'.$f->path) }}" target="_blank" rel="noopener"
+                                    class="text-decoration-none text-reset {{ $pdf ? '' : 'absen-photo' }}"
+                                    data-name="{{ $f->nama_asli }}" style="width:150px" title="{{ $f->nama_asli }}">
+                                    @if($pdf)
+                                        <div class="border rounded shadow-sm d-flex align-items-center justify-content-center fw-bold mb-1"
+                                            style="height:112px">PDF</div>
+                                    @else
+                                        <img src="{{ asset('storage/'.$f->path) }}" alt="{{ $f->nama_asli }}"
+                                            class="rounded shadow-sm mb-1" style="width:150px;height:112px;object-fit:cover">
+                                    @endif
+                                    <small class="d-block text-truncate">{{ $f->nama_asli }}</small>
+                                </a>
+                            @empty
+                                <span class="text-muted">Belum ada bukti.</span>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endforeach
 </x-collapse-card>
 
 @push('js')
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    // ---- Slider foto bukti ----
+const pv = document.createElement('div');
+pv.className = 'pv-overlay';
+pv.innerHTML = `
+    <div class="pv-top">
+        <span class="pv-count"></span>
+        <span class="pv-name"></span>
+        <button type="button" class="pv-close">&times;</button>
+    </div>
+    <div class="pv-track"></div>
+    <button type="button" class="pv-nav pv-prev">&#10094;</button>
+    <button type="button" class="pv-nav pv-next">&#10095;</button>
+`;
+const track = pv.querySelector('.pv-track');
+let foto = [];
+
+const posisi = () => Math.round(track.scrollLeft / track.clientWidth);
+const info = () => {
+    const i = posisi();
+    if (!foto[i]) return;
+    pv.querySelector('.pv-count').textContent = `${i + 1} / ${foto.length}`;
+    pv.querySelector('.pv-name').textContent = foto[i].dataset.name;
+};
+const geser = arah => track.scrollBy({ left: arah * track.clientWidth, behavior: 'smooth' });
+const tutup = () => {
+    pv.classList.remove('show');
+    track.replaceChildren();
+};
+
+track.addEventListener('scroll', info);
+pv.querySelector('.pv-close').addEventListener('click', tutup);
+pv.querySelector('.pv-prev').addEventListener('click', () => geser(-1));
+pv.querySelector('.pv-next').addEventListener('click', () => geser(1));
+
+document.addEventListener('click', e => {
+    const a = e.target.closest('.absen-photo');
+    if (!a) return;
+    e.preventDefault();
+
+    const modal = a.closest('.modal');
+    modal.appendChild(pv); // di dalam modal supaya tidak bentrok dengan Bootstrap
+    modal.addEventListener('hidden.bs.modal', tutup, { once: true });
+
+    foto = [...modal.querySelectorAll('.absen-photo')];
+    track.replaceChildren(...foto.map(el => {
+        const slide = document.createElement('div');
+        slide.className = 'pv-slide';
+        const img = document.createElement('img');
+        img.src = el.href;
+        slide.appendChild(img);
+        return slide;
+    }));
+    pv.classList.add('show');
+    track.scrollTo({ left: foto.indexOf(a) * track.clientWidth, behavior: 'instant' });
+    info();
+});
+
+document.addEventListener('keydown', e => {
+    if (!pv.classList.contains('show')) return;
+    if (e.key === 'Escape') { e.stopPropagation(); tutup(); }
+    if (e.key === 'ArrowLeft') geser(-1);
+    if (e.key === 'ArrowRight') geser(1);
+}, true);
+    document.querySelectorAll('.minggu-absen').forEach(header => {
+        header.addEventListener('click', () => {
+            const rows = [...header.parentElement.rows].slice(1);
+            const buka = rows[0].classList.contains('d-none');
+            rows.forEach(r => r.classList.toggle('d-none', !buka));
+            header.querySelector('.ikon-minggu').textContent = buka ? '▼' : '▶';
+        });
+    });
+    // konfirmasi untuk semua form yang punya data-konfirmasi
+    document.addEventListener('submit', e => {
+        const form = e.target;
+        if (!form.dataset.konfirmasi) return;
+        e.preventDefault();
+
+        Swal.fire({
+            icon: 'warning',
+            title: 'Konfirmasi',
+            text: form.dataset.konfirmasi,
+            showCancelButton: true,
+            confirmButtonText: 'Ya, lanjutkan',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#1f2937',
+        }).then(hasil => {
+            if (hasil.isConfirmed) form.submit();
+        });
+    });
+
     document.querySelectorAll('[data-edit], [data-batal]').forEach(btn => {
         btn.addEventListener('click', () => {
             const row = btn.closest('tr');
@@ -459,7 +591,7 @@ document.addEventListener('DOMContentLoaded', () => {
     body.on('change', '.setting-worker', function () {
         const dipakai = body.find('.setting-worker').map((i, s) => s.value).get();
         if (this.value && dipakai.filter(v => v === this.value).length > 1) {
-            alert('Tukang ini sudah ada di tabel.');
+            Swal.fire({ icon: 'warning', text: 'Tukang ini sudah ada di tabel.' });
             $(this).val('').trigger('change');
             return;
         }

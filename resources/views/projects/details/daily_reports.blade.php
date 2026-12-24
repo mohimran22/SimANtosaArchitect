@@ -237,8 +237,9 @@
             const a = e.target.closest('.doc-photo');
             if(!a) return;
             e.preventDefault();
-
-            const group = [...modalBody.querySelectorAll(`.doc-photo[data-gallery="${a.dataset.gallery}"]`)];
+            // ambil foto dari mode yang sedang dibuka saja
+            const wadah = a.closest('#viewMode, #editMode') || modalBody;
+            const group = [...wadah.querySelectorAll(`.doc-photo[data-gallery="${a.dataset.gallery}"]`)];
             const items = group.map(el => ({src: el.getAttribute('href'), name: el.dataset.name}));
             pvOpen(items, group.indexOf(a));
         });
@@ -821,89 +822,30 @@
                             
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <h6 class="mb-0">Tenaga Kerja & Alat Bantu</h6>
-                                
-                                <button type="button"
-                                    class="btn btn-sm btn-dark"
-                                    id="btnAddWorker"
-                                    title="Tambah Tenaga">
-                                    <i class="ti ti-plus"></i>
-                                </button>
                             </div>
                             <table class="table table-bordered" id="workersTable">
                                 <thead class="table-light">
-                                    <tr>
-                                        <th width="50">No</th>
-                                        <th>Nama / Keahlian</th>
-                                        <th width="120">Jumlah</th>
-                                        <th width="150">Alat</th>
-                                        <th width="80">Aksi</th>
-                                    </tr>
+                                    <tr><th>Nama / Keahlian</th><th width="120">Jumlah</th><th>Alat</th></tr>
                                 </thead>
                                 <tbody>
                                 ${data.workers.map((w,i)=>`
-                                <tr>
-                                    <td class="row-number">${i+1}</td>
-                                    <td>
-
-                                    <input type="hidden"
-                                        name="workers[${i}][id]"
-                                        value="${w.id ?? ''}">
-
-                                    <select name="workers[${i}][worker_id]" class="form-select select2 worker-select">
-                                        ${workerOptions.map(worker => `
-                                            <option
-                                                value="${worker.id}"
-                                                ${worker.id == w.worker_id ? 'selected' : ''}
-                                            >
-                                                ${worker.user.fullname}
-                                            </option>
-                                        `).join('')}
-                                            <option
-                                                value="manual"
-                                                ${!w.worker_id ? 'selected' : ''}>
-                                                + Manual Input
-                                            </option>
-                                    </select>
-
-                                    <input
-                                        type="text"
-                                        name="workers[${i}][keahlian]"
-                                        value="${w.keahlian ?? ''}"
-                                        class="form-control mt-2 manual-input ${w.worker_id ? 'd-none' : ''}">
-
-                                    </td>
-                                    <td>
-                                        <input type="number"
-                                            name="workers[${i}][jumlah]"
-                                            class="form-control"
-                                            value="${w.jumlah}">
-                                    </td>
-                                    <td>
-                                        <input type="text"
-                                            name="workers[${i}][alat]"
-                                            class="form-control"
-                                            value="${w.alat ?? ''}">
-                                    </td>
-                                    <td>
-                                        <button type="button"
-                                            class="btn btn-sm btn-danger btn-remove-worker">
-                                            ×
-                                        </button>
-                                    </td>
-                                </tr>
-                                `).join('')}
+                                    <tr>
+                                        <td>
+                                            ${w.worker ? w.worker.user.fullname : (w.keahlian ?? '-')}
+                                            <input type="hidden" name="workers[${i}][id]" value="${w.id}">
+                                            <input type="hidden" name="workers[${i}][worker_id]" value="${w.worker_id ?? 'manual'}">
+                                            <input type="hidden" name="workers[${i}][keahlian]" value="${w.keahlian ?? ''}">
+                                            <input type="hidden" name="workers[${i}][jumlah]" value="${w.jumlah}">
+                                        </td>
+                                        <td>${w.jumlah}</td>
+                                        <td><input type="text" name="workers[${i}][alat]" class="form-control" value="${w.alat ?? ''}"></td>
+                                    </tr>`).join('')}
                                 </tbody>
                             </table>
-                            <h6 class="mt-4">File Upload Foto Tukang</h6>
-                            <div id="editDocsTenaga">
-                                ${renderDocumentationEdit(data, 'tenaga')}
-                            </div>
-
-                            <input type="file" name="new_files_tenaga[]" 
-                                class="form-control mt-2" multiple>
-                            <div id="previewTenaga"
-                                class="d-flex flex-wrap gap-3 mt-3">
-                            </div>
+                            <h6 class="mt-4">Bukti Kehadiran</h6>
+                            ${renderDocumentation(data, 'tenaga')}
+                            ${(data.documentations || []).filter(d => d.category === 'tenaga')
+                                .map(d => `<input type="hidden" name="existing_docs[]" value="${d.id}">`).join('')}
                             <hr>
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <h6 class="mb-0">Pekerjaan</h6>

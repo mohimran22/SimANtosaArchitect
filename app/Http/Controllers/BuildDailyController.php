@@ -45,10 +45,11 @@ class BuildDailyController extends Controller
         'catatan' => 'nullable|string',
         'mk_id' => 'nullable|string|max:100',
         'kontraktor_ttd_id' => 'nullable|string|max:100',
-        'worker_id.*' => 'nullable',
-        'keahlian.*' => 'nullable|string|max:100',
-        'jumlah.*' => 'nullable|numeric|min:0',
-        'alat.*' => 'nullable|string|max:150',
+        // 'worker_id.*' => 'nullable',
+        // 'keahlian.*' => 'nullable|string|max:100',
+        // 'jumlah.*' => 'nullable|numeric|min:0',
+        // 'alat.*' => 'nullable|string|max:150',
+        'alat_tukang.*' => 'nullable|string|max:150',
         'rab_process_item_id.*' => 'nullable',
         'uraian_manual.*' => 'nullable|string|max:255',
         'daily.volume.*' => 'nullable|numeric|min:0',
@@ -57,8 +58,8 @@ class BuildDailyController extends Controller
         'bahan.*' => 'nullable|string|max:150',
         'diterima.*' => 'nullable|numeric|min:0',
         'ditolak.*' => 'nullable|string|max:255',
-        'documentation_tenaga' => 'nullable|array',
-        'documentation_tenaga.*' => 'nullable|file|mimes:jpg,jpeg,png,pdf',
+        // 'documentation_tenaga' => 'nullable|array',
+        // 'documentation_tenaga.*' => 'nullable|file|mimes:jpg,jpeg,png,pdf',
 
         'documentation_pekerjaan' => 'nullable|array',
         'documentation_pekerjaan.*' => 'nullable|file|mimes:jpg,jpeg,png,pdf',
@@ -292,7 +293,9 @@ class BuildDailyController extends Controller
                 'ditolak'=>$request->ditolak[$i] ?? 0
             ]);
         }
-
+        \App\Http\Controllers\BuildAttendanceController::syncLaporan(
+            $project->id, $tanggal->toDateString(), $request->input('alat_tukang', [])
+        );
         DB::commit();
 
         return redirect()

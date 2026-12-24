@@ -765,6 +765,8 @@ Route::delete('projects/{project}/attendance/{attendance}', [BuildAttendanceCont
     ->name('build.attendance.destroy');
 Route::get('/projects/{project}/attendance/export', [BuildAttendanceController::class, 'export'])
     ->name('build.attendance.export');
+Route::delete('projects/{project}/attendance-date/{tanggal}', [BuildAttendanceController::class, 'destroyTanggal'])
+    ->name('build.attendance.destroyTanggal');
 Route::get('/projects/{project}/invoice-panel',
 [ProjectController::class,'invoicePanel'])
 ->name('projects.invoice.panel');
