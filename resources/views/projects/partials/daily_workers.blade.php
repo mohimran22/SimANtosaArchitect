@@ -52,6 +52,46 @@
         </div>
     @endif
 
+    <style>
+        /* HP & tablet: baris absensi jadi 2 kolom yang rata */
+        @media (max-width: 991.98px) {
+            #absensi .list-group { max-height: none !important; overflow: visible !important; }
+            #absensi .baris {
+                display: grid !important;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                gap: .5rem .75rem !important;
+                align-items: center;
+            }
+            #absensi .baris > * { width: auto !important; min-width: 0; margin: 0 !important; }
+            #absensi .baris > span:not(.total) { justify-self: end; }
+            #absensi .baris > .total { grid-column: 1 / -1; text-align: right; }
+        }
+
+        @media (max-width: 767.98px) {
+            /* tombol absensi & pencarian */
+            #absensi [data-aksi] { flex: 1; }
+            #cariTukang { width: 100% !important; }
+
+            /* filter riwayat */
+            #riwayat form[method="GET"] {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr;
+                gap: .5rem !important;
+            }
+            #riwayat form[method="GET"] > button,
+            #riwayat form[method="GET"] > #cariRiwayat,
+            #riwayat form[method="GET"] > .d-flex { grid-column: 1 / -1; width: 100% !important; margin: 0 !important; }
+            #riwayat form[method="GET"] > .d-flex > a { flex: 1; justify-content: center; }
+
+            /* tabel riwayat dipadatkan supaya muat tanpa geser */
+            #riwayat .card-body { padding: .75rem .5rem; }
+            #riwayat .table { min-width: 0 !important; font-size: .75rem; }
+            #riwayat .table th, #riwayat .table td { width: auto !important; padding: .4rem .3rem !important; }
+            #riwayat .table th { text-transform: none; letter-spacing: 0; white-space: normal; }
+            #riwayat .table td .btn { padding: .2rem .35rem; margin-bottom: .15rem; }
+        }
+    </style>
+
     {{-- 1. Setting tukang untuk proyek ini --}}
     @php
         [$tersimpan, $belum] = $settings->partition(fn ($s) => $s->upah_jam !== null);
@@ -246,6 +286,8 @@
                 </div>
                 <button type="submit" class="btn btn-dark">Tampilkan</button>
                 @if($riwayat->isNotEmpty())
+                    <input type="search" id="cariRiwayat" class="form-control" style="width:240px"
+                        placeholder="Cari nama tukang..." aria-label="Cari nama tukang">
                     <div class="d-flex gap-2 ms-auto">
                         <a href="{{ route('build.attendance.export', [$project->id, 'dari' => $dari, 'sampai' => $sampai, 'format' => 'xlsx']) }}"
                             class="btn btn-dark d-inline-flex align-items-center gap-2">
@@ -318,26 +360,88 @@
                         @endforeach
                     </table>
                 </div>
-                <div class="fw-bold mt-3 mb-2 px-2">Rekap berdasarkan tukang</div>
-                <div class="table-responsive mb-3">
-                    <table class="table table-bordered align-middle">
-                        <thead><tr><th>Nama Tukang</th><th>Hari hadir</th><th>Hari Kerja</th><th>Lembur (jam)</th><th>Total upah</th></tr></thead>
-                        <tbody>
-                            @foreach($riwayat->groupBy('worker_id') as $baris)
+                <details class="mb-3" open>
+                    <summary class="fw-bold mt-3 mb-2 px-2" style="cursor:pointer">Rekap berdasarkan tukang</summary>
+                    <div class="table-responsive">
+                        <table class="table table-bordered align-middle">
+                            <thead>
                                 <tr>
-                                    <td>{{ $baris->first()->worker->user->fullname }}</td>
-                                    <td>{{ $baris->count() }}</td>
-                                    <td>{{ ($baris->sum('jam_kerja') - $baris->sum('jam_lembur')) / 8 }}</td>
-                                    <td>{{ (float) $baris->sum('jam_lembur') }}</td>
-                                    <td>Rp {{ number_format($baris->sum($total), 0, ',', '.') }}</td>
+                                    <th width="20">No</th><th>Nama Tukang</th><th>Hari Kerja</th>
+                                    <th>Lembur (jam)</th><th>Total upah</th><th width="120">Aksi</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                        <tfoot>
-                            <tr><th colspan="4">Total</th><th>Rp {{ number_format($riwayat->sum($total), 0, ',', '.') }}</th></tr>
-                        </tfoot>
-                    </table>
-                </div>
+                            </thead>
+                            <tbody id="rekapTukang">
+                                @foreach($riwayat->groupBy('worker_id') as $workerId => $baris)
+                                    <tr data-nama="{{ mb_strtolower($baris->first()->worker->user->fullname) }}" data-total="{{ $baris->sum($total) }}">
+                                        <td>{{ $loop->iteration }}</td>
+                                        <td>{{ $baris->first()->worker->user->fullname }}</td>
+                                        <td>{{ ($baris->sum('jam_kerja') - $baris->sum('jam_lembur')) / 8 }}</td>
+                                        <td>{{ (float) $baris->sum('jam_lembur') }}</td>
+                                        <td>Rp {{ number_format($baris->sum($total), 0, ',', '.') }}</td>
+                                        <td>
+                                            <button type="button" class="btn btn-sm btn-dark" title="Detail"
+                                                data-bs-toggle="modal" data-bs-target="#tukang-{{ $workerId }}">
+                                                <i class="ti ti-eye"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                                <tr id="rekapKosong" class="d-none"><td colspan="6">Nama tukang tidak ditemukan.</td></tr>
+                            </tbody>
+                            <tfoot>
+                                <tr><th colspan="4">Total</th><th id="rekapTotal">Rp {{ number_format($riwayat->sum($total), 0, ',', '.') }}</th><th></th></tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </details>
+
+                @foreach($riwayat->groupBy('worker_id') as $workerId => $baris)
+                    <div class="modal fade" id="tukang-{{ $workerId }}" tabindex="-1">
+                        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Detail Absensi {{ $baris->first()->worker->user->fullname }}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered align-middle">
+                                            <thead>
+                                                <tr>
+                                                    <th>Tanggal</th><th>Kategori</th><th>Hari</th><th>Upah/hari</th>
+                                                    <th>Lembur (jam)</th><th>Lembur/jam</th><th>Total</th><th>Aksi</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach($baris as $a)
+                                                    <tr>
+                                                        <td>{{ \Carbon\Carbon::parse($a->tanggal)->format('d/m/Y') }}</td>
+                                                        <td>{{ ucfirst($a->kategori) }}</td>
+                                                        <td>{{ ($a->jam_kerja - $a->jam_lembur) / 8 }}</td>
+                                                        <td>Rp {{ number_format($a->upah_jam * 8, 0, ',', '.') }}</td>
+                                                        <td>{{ (float) $a->jam_lembur }}</td>
+                                                        <td>Rp {{ number_format($a->upah_lembur, 0, ',', '.') }}</td>
+                                                        <td>Rp {{ number_format($total($a), 0, ',', '.') }}</td>
+                                                        <td>
+                                                            <button type="button" class="btn btn-sm btn-outline-dark" title="Buka tanggal ini"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#absen-{{ \Carbon\Carbon::parse($a->tanggal)->toDateString() }}">
+                                                                <i class="ti ti-pencil"></i>
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                            <tfoot>
+                                                <tr><th colspan="6">Total</th><th>Rp {{ number_format($baris->sum($total), 0, ',', '.') }}</th><th></th></tr>
+                                            </tfoot>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
             @endif
         </div>
     </details>
@@ -441,69 +545,107 @@
 @push('js')
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    // ---- Slider foto bukti ----
-const pv = document.createElement('div');
-pv.className = 'pv-overlay';
-pv.innerHTML = `
-    <div class="pv-top">
-        <span class="pv-count"></span>
-        <span class="pv-name"></span>
-        <button type="button" class="pv-close">&times;</button>
-    </div>
-    <div class="pv-track"></div>
-    <button type="button" class="pv-nav pv-prev">&#10094;</button>
-    <button type="button" class="pv-nav pv-next">&#10095;</button>
-`;
-const track = pv.querySelector('.pv-track');
-let foto = [];
+    // cari nama di rekap per tukang
+    const cari = document.getElementById('cariRiwayat');
+    // Enter di kotak pencarian tidak boleh mengirim form filter tanggal
+    cari?.addEventListener('keydown', e => {
+        if (e.key === 'Enter') e.preventDefault();
+    });
+    cari?.addEventListener('input', e => {
+        document.getElementById('rekapTukang').closest('details').open = true;
+        const q = e.target.value.trim().toLowerCase();
+        let total = 0, tampil = 0;
 
-const posisi = () => Math.round(track.scrollLeft / track.clientWidth);
-const info = () => {
-    const i = posisi();
-    if (!foto[i]) return;
-    pv.querySelector('.pv-count').textContent = `${i + 1} / ${foto.length}`;
-    pv.querySelector('.pv-name').textContent = foto[i].dataset.name;
-};
-const geser = arah => track.scrollBy({ left: arah * track.clientWidth, behavior: 'smooth' });
-const tutup = () => {
-    pv.classList.remove('show');
-    track.replaceChildren();
-};
+        document.querySelectorAll('#rekapTukang tr[data-nama]').forEach(r => {
+            const cocok = r.dataset.nama.includes(q);
+            r.classList.toggle('d-none', !cocok);
+            if (cocok) {
+                total += +r.dataset.total;
+                tampil++;
+            }
+        });
 
-track.addEventListener('scroll', info);
-pv.querySelector('.pv-close').addEventListener('click', tutup);
-pv.querySelector('.pv-prev').addEventListener('click', () => geser(-1));
-pv.querySelector('.pv-next').addEventListener('click', () => geser(1));
+        document.getElementById('rekapKosong').classList.toggle('d-none', tampil > 0);
+        document.getElementById('rekapTotal').textContent = 'Rp ' + Math.round(total).toLocaleString('id-ID');
+    });
 
-document.addEventListener('click', e => {
-    const a = e.target.closest('.absen-photo');
-    if (!a) return;
-    e.preventDefault();
+    // modal dipindah ke body supaya tidak terjebak di card / details yang tertutup
+document.querySelectorAll('.modal[id^="absen-"], .modal[id^="tukang-"]')
+    .forEach(m => document.body.appendChild(m));
 
-    const modal = a.closest('.modal');
-    modal.appendChild(pv); // di dalam modal supaya tidak bentrok dengan Bootstrap
-    modal.addEventListener('hidden.bs.modal', tutup, { once: true });
-
-    foto = [...modal.querySelectorAll('.absen-photo')];
-    track.replaceChildren(...foto.map(el => {
-        const slide = document.createElement('div');
-        slide.className = 'pv-slide';
-        const img = document.createElement('img');
-        img.src = el.href;
-        slide.appendChild(img);
-        return slide;
-    }));
-    pv.classList.add('show');
-    track.scrollTo({ left: foto.indexOf(a) * track.clientWidth, behavior: 'instant' });
-    info();
+// bersihkan backdrop yang tertinggal setelah semua modal ditutup
+document.addEventListener('hidden.bs.modal', () => {
+    setTimeout(() => {
+        if (document.querySelector('.modal.show')) return;
+        document.querySelectorAll('.modal-backdrop').forEach(b => b.remove());
+        document.body.classList.remove('modal-open');
+        document.body.style.removeProperty('overflow');
+        document.body.style.removeProperty('padding-right');
+    }, 300);
 });
+    // ---- Slider foto bukti ----
+    const pv = document.createElement('div');
+    pv.className = 'pv-overlay';
+    pv.innerHTML = `
+        <div class="pv-top">
+            <span class="pv-count"></span>
+            <span class="pv-name"></span>
+            <button type="button" class="pv-close">&times;</button>
+        </div>
+        <div class="pv-track"></div>
+        <button type="button" class="pv-nav pv-prev">&#10094;</button>
+        <button type="button" class="pv-nav pv-next">&#10095;</button>
+    `;
+    const track = pv.querySelector('.pv-track');
+    let foto = [];
 
-document.addEventListener('keydown', e => {
-    if (!pv.classList.contains('show')) return;
-    if (e.key === 'Escape') { e.stopPropagation(); tutup(); }
-    if (e.key === 'ArrowLeft') geser(-1);
-    if (e.key === 'ArrowRight') geser(1);
-}, true);
+    const posisi = () => Math.round(track.scrollLeft / track.clientWidth);
+    const info = () => {
+        const i = posisi();
+        if (!foto[i]) return;
+        pv.querySelector('.pv-count').textContent = `${i + 1} / ${foto.length}`;
+        pv.querySelector('.pv-name').textContent = foto[i].dataset.name;
+    };
+    const geser = arah => track.scrollBy({ left: arah * track.clientWidth, behavior: 'smooth' });
+    const tutup = () => {
+        pv.classList.remove('show');
+        track.replaceChildren();
+    };
+
+    track.addEventListener('scroll', info);
+    pv.querySelector('.pv-close').addEventListener('click', tutup);
+    pv.querySelector('.pv-prev').addEventListener('click', () => geser(-1));
+    pv.querySelector('.pv-next').addEventListener('click', () => geser(1));
+
+    document.addEventListener('click', e => {
+        const a = e.target.closest('.absen-photo');
+        if (!a) return;
+        e.preventDefault();
+
+        const modal = a.closest('.modal');
+        modal.appendChild(pv); // di dalam modal supaya tidak bentrok dengan Bootstrap
+        modal.addEventListener('hidden.bs.modal', tutup, { once: true });
+
+        foto = [...modal.querySelectorAll('.absen-photo')];
+        track.replaceChildren(...foto.map(el => {
+            const slide = document.createElement('div');
+            slide.className = 'pv-slide';
+            const img = document.createElement('img');
+            img.src = el.href;
+            slide.appendChild(img);
+            return slide;
+        }));
+        pv.classList.add('show');
+        track.scrollTo({ left: foto.indexOf(a) * track.clientWidth, behavior: 'instant' });
+        info();
+    });
+
+    document.addEventListener('keydown', e => {
+        if (!pv.classList.contains('show')) return;
+        if (e.key === 'Escape') { e.stopPropagation(); tutup(); }
+        if (e.key === 'ArrowLeft') geser(-1);
+        if (e.key === 'ArrowRight') geser(1);
+    }, true);
     document.querySelectorAll('.minggu-absen').forEach(header => {
         header.addEventListener('click', () => {
             const rows = [...header.parentElement.rows].slice(1);

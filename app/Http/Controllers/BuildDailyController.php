@@ -301,6 +301,11 @@ class BuildDailyController extends Controller
         return redirect()
             ->route('projects.create', ['project_id' => $report->project_id])
             ->with('success','Laporan berhasil disimpan');
+            
+    } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+        DB::rollBack();
+
+        return back()->with('error', 'Laporan untuk tanggal ini sudah ada.')->withInput();
 
     } catch(\Exception $e) {
 

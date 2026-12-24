@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\DB;
 use App\Models\BuildDailyReport;
 use App\Models\BuildDailyWorker;
 use Illuminate\Support\Facades\Storage;
+use Carbon\CarbonPeriod;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 
 class BuildAttendanceController extends Controller
 {
@@ -285,74 +287,135 @@ public function destroyTanggal(Project $project, string $tanggal)
 
     return back()->with('success', 'Absensi tanggal tersebut dihapus.');
 }
-    public function export(Request $request, Project $project)
-    {
-        $this->cekAkses($project);
-        $request->validate([
-            'dari'   => 'required|date',
-            'sampai' => 'required|date',
-            'format' => 'required|in:pdf,xlsx',
-        ]);
+public function export(Request $request, Project $project)
+{
+    $this->cekAkses($project);
+    $request->validate([
+        'dari'   => 'required|date',
+        'sampai' => 'required|date',
+        'format' => 'required|in:pdf,xlsx',
+    ]);
 
-        [$dari, $sampai] = self::periode();
-        $absensi = self::riwayat($project, $dari, $sampai);
-        abort_if($absensi->isEmpty(), 404, 'Belum ada absensi pada periode ini.');
+    [$dari, $sampai] = self::periode();
 
-        $data = compact('project', 'dari', 'sampai', 'absensi');
-        $nama = "absensi-tukang-{$dari}_{$sampai}.{$request->format}";
+    if (Carbon::parse($dari)->diffInDays($sampai) > 30) {
+        return back()->withErrors('Ekspor maksimal 31 hari.');
+    }
 
-        if ($request->format === 'xlsx') {
-            $spreadsheet = new Spreadsheet();
-            $sheet = $spreadsheet->getActiveSheet();
-            $sheet->setTitle('Absensi Tukang');
+    $absensi = self::riwayat($project, $dari, $sampai);
+    abort_if($absensi->isEmpty(), 404, 'Belum ada absensi pada periode ini.');
 
-            $sheet->fromArray([
-                'Tanggal', 'Nama Tukang', 'Kategori', 'Jam', 'Upah/jam',
-                'Lembur (jam)', 'Lembur/jam', 'Total',
-            ], null, 'A1');
+    [$tanggal, $baris] = self::matriks($absensi, $dari, $sampai);
+    $nama = "absensi-tukang-{$dari}_{$sampai}.{$request->format}";
 
-            $r = 2;
-            foreach ($absensi as $a) {
-                $sheet->setCellValue("A{$r}", Carbon::parse($a->tanggal)->format('d/m/Y'));
-                // disimpan sebagai teks, supaya nama tidak pernah dibaca sebagai rumus
-                $sheet->setCellValueExplicit("B{$r}", $a->worker->user->fullname, DataType::TYPE_STRING);
-                $sheet->setCellValue("C{$r}", ucfirst($a->kategori));
-                $sheet->setCellValue("D{$r}", $a->jam_kerja - $a->jam_lembur);
-                $sheet->setCellValue("E{$r}", (float) $a->upah_jam);
-                $sheet->setCellValue("F{$r}", (float) $a->jam_lembur);
-                $sheet->setCellValue("G{$r}", (float) $a->upah_lembur);
-                $sheet->setCellValue("H{$r}", "=D{$r}*E{$r}+F{$r}*G{$r}");
-                $r++;
-            }
-
-            $akhir = $r - 1;
-            $sheet->setCellValue("A{$r}", 'Total');
-            $sheet->setCellValue("H{$r}", "=SUM(H2:H{$akhir})");
-
-            $sheet->getStyle('A1:H1')->getFont()->setBold(true);
-            $sheet->getStyle("A{$r}:H{$r}")->getFont()->setBold(true);
-            foreach (['E', 'G', 'H'] as $kolom) {
-                $sheet->getStyle("{$kolom}2:{$kolom}{$r}")->getNumberFormat()->setFormatCode('"Rp" #,##0');
-            }
-            foreach (range('A', 'H') as $kolom) {
-                $sheet->getColumnDimension($kolom)->setAutoSize(true);
-            }
-
-            return response()->streamDownload(
-                fn () => (new Xlsx($spreadsheet))->save('php://output'),
-                $nama,
-                ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
-            );
-        }
-
+    if ($request->format === 'pdf') {
         $mpdf = new Mpdf(['format' => 'A4-L', 'tempDir' => storage_path('app/mpdf')]);
-        $mpdf->WriteHTML(view('build.absensi', $data + ['excel' => false])->render());
+        $mpdf->WriteHTML(view('build.absensi', compact('project', 'dari', 'sampai', 'tanggal', 'baris'))->render());
 
         return response($mpdf->Output('', 'S'), 200, [
             'Content-Type'        => 'application/pdf',
             'Content-Disposition' => "attachment; filename=\"{$nama}\"",
         ]);
     }
+
+    $spreadsheet = new Spreadsheet();
+    $sheet = $spreadsheet->getActiveSheet();
+    $sheet->setTitle('Absensi Tukang');
+
+    $kol = fn ($i) => Coordinate::stringFromColumnIndex($i);
+    $n = count($tanggal);
+    [$cHari, $cUpah, $cJam, $cLembur, $cTotal] = array_map($kol, range($n + 2, $n + 6));
+
+    $sheet->setCellValue('A1', "Absensi Tukang - {$project->project_name}");
+    $sheet->setCellValue('A2', 'Periode: ' . Carbon::parse($dari)->format('d/m/Y') . ' s.d. ' . Carbon::parse($sampai)->format('d/m/Y'));
+    $sheet->fromArray(array_merge(
+        ['Nama Tukang'],
+        array_map(fn ($t) => Carbon::parse($t)->format('d/m'), $tanggal),
+        ['Total Hari', 'Upah', 'Lembur (jam)', 'Upah Lembur', 'Total']
+    ), null, 'A3');
+
+    $r = 4;
+    foreach ($baris as $b) {
+        $sheet->setCellValueExplicit("A{$r}", $b['nama'], DataType::TYPE_STRING);
+            foreach ($tanggal as $i => $t) {
+                [$simbol, $latar, $warna] = [
+                    '☑' => ['✔', '8FD19E', '000000'],
+                    '½' => ['½', 'FFD966', '000000'],
+                    '☐' => ['✘', 'F4A6A6', 'C00000'],
+                    '-' => ['-', null, '999999'],
+                ][$b['tanda'][$t]];
+
+                $sel = $kol($i + 2) . $r;
+                $sheet->setCellValue($sel, $simbol);
+                $sheet->getStyle($sel)->getFont()->setBold(true)->setSize(14)->getColor()->setRGB($warna);
+
+                if ($latar) {
+                    $sheet->getStyle($sel)->getFill()->setFillType('solid')->getStartColor()->setRGB($latar);
+                }
+            }
+        $sheet->setCellValue("{$cHari}{$r}", $b['hari']);
+        $sheet->setCellValue("{$cUpah}{$r}", $b['upah']);
+        $sheet->setCellValue("{$cJam}{$r}", $b['jamLembur']);
+        $sheet->setCellValue("{$cLembur}{$r}", $b['upahLembur']);
+        $sheet->setCellValue("{$cTotal}{$r}", "={$cUpah}{$r}+{$cLembur}{$r}");
+        $r++;
+    }
+
+    $akhir = $r - 1;
+    $sheet->setCellValue("A{$r}", 'Total');
+    foreach ([$cHari, $cUpah, $cJam, $cLembur, $cTotal] as $c) {
+        $sheet->setCellValue("{$c}{$r}", "=SUM({$c}4:{$c}{$akhir})");
+    }
+
+    $sheet->getStyle("A1:{$cTotal}3")->getFont()->setBold(true);
+    $sheet->getStyle("A{$r}:{$cTotal}{$r}")->getFont()->setBold(true);
+    $sheet->getStyle("A3:{$cTotal}{$r}")->getBorders()->getAllBorders()->setBorderStyle('thin');
+    $sheet->getStyle("B3:{$cHari}{$r}")->getAlignment()->setHorizontal('center');
+    foreach ([$cUpah, $cLembur, $cTotal] as $c) {
+        $sheet->getStyle("{$c}4:{$c}{$r}")->getNumberFormat()->setFormatCode('"Rp" #,##0');
+        $sheet->getColumnDimension($c)->setWidth(16);
+    }
+    $sheet->getColumnDimension('A')->setWidth(28);
+    for ($i = 2; $i <= $n + 1; $i++) {
+        $sheet->getColumnDimension($kol($i))->setWidth(7);
+    }
+    $sheet->getColumnDimension($cHari)->setWidth(12);
+    $sheet->getColumnDimension($cJam)->setWidth(14);
+    $sheet->freezePane('B4');
+    $sheet->getPageSetup()->setOrientation('landscape')->setFitToWidth(1)->setFitToHeight(0);
+
+    return response()->streamDownload(
+        fn () => (new Xlsx($spreadsheet))->save('php://output'),
+        $nama,
+        ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+    );
+}
+
+private static function matriks($absensi, string $dari, string $sampai): array
+{
+    $tanggal = collect(CarbonPeriod::create($dari, $sampai))->map->toDateString()->all();
+
+    $baris = $absensi->groupBy('worker_id')->map(function ($data) use ($tanggal) {
+        $perTanggal = $data->keyBy(fn ($a) => Carbon::parse($a->tanggal)->toDateString());
+
+        return [
+            'nama'  => $data->first()->worker->user->fullname,
+            'tanda' => collect($tanggal)->mapWithKeys(function ($t) use ($perTanggal) {
+                $a = $perTanggal->get($t);
+                $hari = $a ? ($a->jam_kerja - $a->jam_lembur) / 8 : 0;
+                $kosong = $t > today()->toDateString() ? '-' : '☐';
+
+                return [$t => $hari >= 1 ? '☑' : ($hari > 0 ? '½' : $kosong)];
+            })->all(),
+            'hari'       => $data->sum(fn ($a) => ($a->jam_kerja - $a->jam_lembur) / 8),
+            'upah'       => $data->sum(fn ($a) => ($a->jam_kerja - $a->jam_lembur) * $a->upah_jam),
+            'jamLembur'  => $data->sum(fn ($a) => (float) $a->jam_lembur),
+            'upahLembur' => $data->sum(fn ($a) => $a->jam_lembur * $a->upah_lembur),
+        ];
+    })->values()->all();
+
+    return [$tanggal, $baris];
+}
     public static function untukLaporan(Project $project): array
 {
     $tanggal = fn ($t) => Carbon::parse($t)->toDateString();
