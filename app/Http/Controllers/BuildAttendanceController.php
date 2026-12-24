@@ -441,6 +441,7 @@ private static function matriks($absensi, string $dari, string $sampai): array
 }
 public static function syncLaporan($projectId, $tanggal, array $alat = []): void
 {
+    self::bersihkanBukti($projectId, $tanggal);
     $report = BuildDailyReport::where('project_id', $projectId)
         ->whereDate('tanggal', $tanggal)->where('is_libur', false)->first();
 
@@ -483,5 +484,28 @@ public static function syncLaporan($projectId, $tanggal, array $alat = []): void
             'file_type' => Storage::disk('public')->mimeType($f->path) ?: 'application/octet-stream',
         ]);
     }
+}
+private static function bersihkanBukti($projectId, $tanggal): void
+{
+    // masih ada tukang di tanggal ini: bukti tetap disimpan
+    if (BuildAttendance::where('project_id', $projectId)->where('tanggal', $tanggal)->exists()) return;
+
+    $query = DB::table('build_attendance_files')
+        ->where('project_id', $projectId)->where('tanggal', $tanggal);
+    $files = $query->get();
+
+    $reports = BuildDailyReport::where('project_id', $projectId)->whereDate('tanggal', $tanggal)->get();
+
+    foreach ($files as $f) {
+        // salinan di laporan harian
+        foreach ($reports as $report) {
+            $salinan = "daily/tenaga/{$report->id}-" . basename($f->path);
+            $report->documentations()->where('file_path', $salinan)->delete();
+            Storage::disk('public')->delete($salinan);
+        }
+        Storage::disk('public')->delete($f->path);
+    }
+
+    $query->delete();
 }
 }
